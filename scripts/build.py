@@ -1,65 +1,34 @@
 #!/usr/bin/env python3
-import argparse
+from __future__ import annotations
+
 import hashlib
 import html
 import json
-import re
-import sys
 from datetime import datetime, timezone
 from pathlib import Path
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from site_data import (
-    DISCLAIMER, FIRM_NAME, FIRM_PUBLIC_STATEMENT, GARDEN_SOURCES, PHONE_DISPLAY,
-    PHONE_HREF, PRACTICES, RESOURCE_GUIDES, ROUTES,
-)
 
-ADMIN_ACTION = "https://admin.berhelaw.com/api/leads/case-review"
-RELEASE_DATE = "2026-07-27"
-REVIEW_LABEL = "Reviewed July 27, 2026"
-BRAND_LOGO = "/images/the-berhe-law-firm-apc-logo-white.png"
+from site_data import GARDEN_SOURCES, PRACTICES, RESOURCE_GUIDES  # noqa: E402
+
+
+DOMAIN = "https://berhelaw.com"
+PHONE_DISPLAY = "909-609-6685"
+PHONE_HREF = "tel:+19096096685"
+INTAKE_ENDPOINT = "https://admin.berhelaw.com/api/leads/case-review"
+FORM_VERSION = "2026-07-11.2"
+CONSENT_VERSION = "2026-07-11"
+BUILD_DATE = "2026-07-11"
+GARDEN_FEED_STALE_DAYS = 14
+GARDEN_FEED_PATH = ROOT / "data/garden-grove-chemical-leak-updates.json"
+FIRM_NAME = "The Berhe Law Firm, APC"
+BRAND_LOGO_SRC = "/images/the-berhe-law-firm-apc-logo-white.png"
 BRAND_LOGO_WIDTH = 1251
 BRAND_LOGO_HEIGHT = 745
-SOCIAL_IMAGE = "https://berhelaw.com/images/og-the-berhe-law-firm-apc.png"
-outputs = {}
-
-
-def esc(value):
-    return html.escape(str(value), quote=True)
-
-
-def route_path(route):
-    if route == "/":
-        return ROOT / "index.html"
-    if route.endswith("/"):
-        return ROOT / route.lstrip("/") / "index.html"
-    return ROOT / route.lstrip("/")
-
-
-def asset(source_name, output_prefix):
-    content = (ROOT / "src" / "assets" / source_name).read_text(encoding="utf-8")
-    digest = hashlib.sha256(content.encode()).hexdigest()[:12]
-    filename = f"{output_prefix}.{digest}.{source_name.rsplit('.', 1)[1]}"
-    outputs[ROOT / "assets" / source_name.rsplit('.', 1)[1] / filename] = content
-    return f"/assets/{source_name.rsplit('.', 1)[1]}/{filename}"
-
-
-CSS = asset("site.css", "site")
-SITE_JS = asset("site.js", "site")
-INTAKE_JS = asset("intake.js", "intake")
-
-
-NAV = [
-    ("Practice areas", "/practice-areas/"), ("Attorney", "/attorney-tam-berhe/"),
-    ("Process", "/case-review-process/"), ("Resources", "/resources/"),
-    ("Referrals", "/referrals-co-counsel/"), ("Case review", "/free-case-review/"),
-]
-
-# Address provenance: the existing privacy, terms, and disclaimer contact copy
-# below already used this responsible firm address before this footer/schema fix.
-RESPONSIBLE_FIRM_ADDRESS_TEXT = "The Berhe Law Firm, APC, 901 Via Piemonte, Suite 230, Ontario, CA 91764-8500"
-RESPONSIBLE_FIRM_POSTAL_ADDRESS = {
+SOCIAL_IMAGE_URL = f"{DOMAIN}/images/og-the-berhe-law-firm-apc.png"
+POSTAL_ADDRESS = {
     "@type": "PostalAddress",
     "streetAddress": "901 Via Piemonte, Suite 230",
     "addressLocality": "Ontario",
@@ -67,694 +36,2185 @@ RESPONSIBLE_FIRM_POSTAL_ADDRESS = {
     "postalCode": "91764-8500",
     "addressCountry": "US",
 }
+FIRM_ADDRESS_TEXT = "901 Via Piemonte, Suite 230, Ontario, CA 91764-8500"
+
+HOME_FAQS = [
+    (
+        "What does the initial California case review cost?",
+        "There is no charge for an initial case review to evaluate fit. If The Berhe Law Firm, APC offers representation, all fee terms and cost arrangements are set out plainly in a signed written agreement before any attorney-client relationship begins.",
+    ),
+    (
+        "Should I call 909-609-6685 or submit the online review form?",
+        "Call 909-609-6685 immediately if you are facing a court summons, a public-entity incident, a vehicle sitting in a tow yard, or a written severance or insurance deadline. For non-emergency screening, our online form lets you share basic conflict-check facts at your convenience.",
+    ),
+    (
+        "Why shouldn't I speak with the other side's insurance adjuster first?",
+        "Opposing liability adjusters are trained to lock in recorded estimates about speed, visibility, fault, and symptoms before diagnostic imaging or scene investigation is complete. Putting legal screening ahead of voluntary statements protects the accuracy of your record.",
+    ),
+    (
+        "Does submitting the website form hire The Berhe Law Firm, APC or pause my legal deadline?",
+        "No. Submitting an online inquiry or speaking with our office during screening does not create an attorney-client relationship and does not pause any statutory or contractual deadline. Representation begins only if both sides execute a signed written agreement.",
+    ),
+    (
+        "What information should I leave out of my first online message?",
+        "Share who was involved, when and where the event occurred in California, and any stated deadline so we can run a conflict check first. Hold back confidential strategy memos, privileged records, or sensitive personal files until we confirm conflict clearance.",
+    ),
+    (
+        "What types of California cases does the firm handle?",
+        "We screen serious personal injury and wrongful death collisions, catastrophic trauma, commercial truck and rideshare crashes, workplace retaliation and wrongful termination, civil-rights and public-entity misconduct, insurance bad faith, California Lemon Law, living trust planning, and select civil litigation.",
+    ),
+    (
+        "Where is the firm based, and do you review matters across California?",
+        "The Berhe Law Firm, APC is headquartered in Ontario, California and evaluates qualifying civil litigation, injury, workplace, coverage, and estate-planning matters statewide across California.",
+    ),
+    (
+        "What if I do not have every police report, medical record, or contract yet?",
+        "Do not wait weeks for a finalized report while video footage and electronic logs overwrite. Reach out with the dates, names, and facts you have today so we can identify what needs to be preserved immediately.",
+    ),
+]
+
+CASE_EVALUATION_STEPS = [
+    (
+        "Stage 01",
+        "Conflict screening and deadline triage",
+        "We verify the legal names of every opposing driver, employer, insurer, or public agency for conflicts of interest and check immediately for summonses, government-claim clocks, or active release deadlines.",
+        "Have ready: full party names, California city or county, incident date, and any deadline letter.",
+    ),
+    (
+        "Stage 02",
+        "Perishable evidence and spoliation mapping",
+        "Before memories fade or retention loops overwrite digital files, we pinpoint traffic cameras, dashcams, commercial ELD telematics, tow-yard vehicles, and HR or claim portal records that require preservation.",
+        "Have ready: report numbers, tow-yard details, camera locations, and untouched photos.",
+    ),
+    (
+        "Stage 03",
+        "Liability, immunity, and coverage architecture",
+        "Attorney Tamerat S. Berhe evaluates fault mechanics, statutory or contractual defenses, public-entity rules, and every primary, commercial, umbrella, or UM/UIM policy layer on the field.",
+        "Have ready: insurance declarations pages, contracts, repair orders, or denial letters.",
+    ),
+    (
+        "Stage 04",
+        "Damages proof and economic proportionality",
+        "We examine medical diagnoses, future treatment trajectories, wage and career loss, or contractual harm so you get a candid assessment of what can be proved rather than inflated sales talk.",
+        "Have ready: discharge summaries, specialist referrals, pay records, or out-of-pocket logs.",
+    ),
+    (
+        "Stage 05",
+        "Clear engagement terms or candid declination",
+        "When a matter fits our docket, we present scope and fee terms in a plain written agreement. When we are not the right fit, we tell you directly so you can pursue other counsel without losing time.",
+        "Outcome: a signed written representation agreement or clear written closure.",
+    ),
+]
 
 
-def active(route, href):
-    if href == "/practice-areas/" and route.startswith("/practice-areas/"):
-        return True
-    return route == href
+def e(value: str) -> str:
+    return html.escape(str(value), quote=True)
 
 
-def header(route):
-    links = "".join(
-        f'<li><a href="{href}"' + (' aria-current="page"' if active(route, href) else '') + f'>{label}</a></li>'
-        for label, href in NAV
-    )
-    return f'''<a class="skip-link" href="#main">Skip to main content</a>
-<header class="site-header"><div class="scroll-progress" aria-hidden="true"><span class="scroll-progress-bar"></span></div><div class="header-inner">
-  <a class="brand" href="/" aria-label="{FIRM_NAME} home"{' aria-current="page"' if route == '/' else ''}><img class="brand-logo" src="{BRAND_LOGO}" alt="{FIRM_NAME}" width="{BRAND_LOGO_WIDTH}" height="{BRAND_LOGO_HEIGHT}" decoding="async"></a>
-  <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" aria-label="Open menu">Menu</button>
-  <nav class="site-nav" id="site-navigation" aria-label="Primary navigation" data-open="false"><ul>{links}</ul></nav>
-  <a class="header-call" href="{PHONE_HREF}">{PHONE_DISPLAY}</a>
-</div></header>'''
+def asset_digest(content: bytes) -> str:
+    return hashlib.sha256(content).hexdigest()[:12]
 
 
-def footer():
-    practices = "".join(f'<li><a href="/practice-areas/{p["slug"]}/">{esc(p["name"])}</a></li>' for p in PRACTICES)
-    return f'''<footer class="site-footer"><div class="footer-grid">
-  <div><a class="brand" href="/" aria-label="{FIRM_NAME} home"><img class="brand-logo" src="{BRAND_LOGO}" alt="{FIRM_NAME}" width="{BRAND_LOGO_WIDTH}" height="{BRAND_LOGO_HEIGHT}" decoding="async"></a><p>{FIRM_PUBLIC_STATEMENT}</p><p>Attorney-supervised screening for serious California civil matters.</p><p>Responsible firm address: {esc(RESPONSIBLE_FIRM_ADDRESS_TEXT)}</p><p><a href="{PHONE_HREF}">{PHONE_DISPLAY}</a></p></div>
-  <div><h2 class="eyebrow">Practice areas</h2><ul>{practices}<li><a href="/landing/truck-fleet-rideshare-accident-california/">Commercial vehicle matters</a></li></ul></div>
-  <div><h2 class="eyebrow">Firm and resources</h2><ul><li><a href="/attorney-tam-berhe/">Tam Berhe</a></li><li><a href="/case-review-process/">Case review process</a></li><li><a href="/resources/">Resource library</a></li><li><a href="/living-trust/">Living trust planning</a></li><li><a href="/privacy.html">Privacy</a></li><li><a href="/disclaimer.html">Disclaimer</a></li><li><a href="/terms.html">Terms</a></li></ul></div>
-</div><p class="legal-note">{DISCLAIMER}</p></footer>
-<div class="mobile-actions" aria-label="Contact options"><a href="{PHONE_HREF}">Call now</a><a href="/free-case-review/">Case review</a></div>'''
+def write_file(files: dict[Path, bytes], rel: str, content: str | bytes) -> None:
+    data = content.encode("utf-8") if isinstance(content, str) else content
+    files[ROOT / rel] = data
 
 
-def visible_breadcrumbs(body, route):
-    match = re.search(r'<nav class="breadcrumbs"[^>]*><ol>(.*?)</ol></nav>', body)
-    if not match:
-        return []
-    items = []
-    for item in re.findall(r"<li>(.*?)</li>", match.group(1)):
-        link = re.search(r'<a href="([^"]+)">(.*?)</a>', item)
-        if link:
-            items.append((html.unescape(re.sub(r"<[^>]+>", "", link.group(2))), html.unescape(link.group(1))))
-        else:
-            items.append((html.unescape(re.sub(r"<[^>]+>", "", item)), route))
-    return items
+def sweep_words(sentence: str, accents: set[str]) -> str:
+    tokens = sentence.split(" ")
+    rendered = []
+    for token in tokens:
+        clean = token.strip(".,;:!?").lower()
+        cls = "sweep-word sweep-word--accent" if clean in accents else "sweep-word"
+        rendered.append(f'<span class="{cls}">{e(token)}</span>')
+    return " ".join(rendered)
 
 
-FAQ_PATTERN = r'<details class="faq-item"[^>]*><summary>(.*?)</summary><p>(.*?)</p></details>'
+def plate_picture(plate: str, alt: str = "", *, fetchpriority: str | None = None, width: int = 1600, height: int = 900) -> str:
+    prio = f' fetchpriority="{e(fetchpriority)}"' if fetchpriority else ""
+    loading = "" if fetchpriority == "high" else ' loading="lazy"'
+    return f"""<picture>
+  <source srcset="/images/{e(plate)}.webp" type="image/webp">
+  <img src="/images/{e(plate)}.jpg" alt="{e(alt)}" width="{width}" height="{height}" decoding="async"{prio}{loading}>
+</picture>"""
 
 
-def plain(value):
-    return html.unescape(re.sub(r"<[^>]+>", "", value))
+def inner_hero(
+    *,
+    eyebrow: str,
+    title: str,
+    lead: str,
+    primary_label: str = "Start your free case review",
+    primary_href: str = "/free-case-review/",
+    secondary_label: str = f"Call {PHONE_DISPLAY}",
+    secondary_href: str = PHONE_HREF,
+    plate: str = "hero-chamber",
+    ambient_video: bool = False,
+    hero_modifier: str = "hero--case-art",
+) -> str:
+    video_markup = ""
+    if ambient_video:
+        video_markup = (
+            f'<video data-ambient-video src="/media/dossier-kinetic-loop.mp4" '
+            f'poster="/images/{e(plate)}.webp" muted loop playsinline preload="metadata" aria-hidden="true"></video>'
+        )
+    return f"""<section class="hero {e(hero_modifier)}" data-hero>
+  <div class="hero-grid">
+    <div class="hero-copy">
+      <span class="eyebrow">{e(eyebrow)}</span>
+      <h1>{e(title)}</h1>
+      <p class="lead">{e(lead)}</p>
+      <div class="actions">
+        <a class="button button-primary" href="{e(primary_href)}">{e(primary_label)}</a>
+        <a class="button button-secondary" href="{e(secondary_href)}">{e(secondary_label)}</a>
+      </div>
+    </div>
+    <div class="hero-media" aria-hidden="true">
+      {plate_picture(plate, "", fetchpriority="high")}
+      {video_markup}
+    </div>
+  </div>
+</section>"""
 
 
-def faq_entities(body):
-    return [
-        {"@type": "Question", "name": plain(question), "acceptedAnswer": {"@type": "Answer", "text": plain(answer)}}
-        for question, answer in re.findall(FAQ_PATTERN, body)
-    ]
+def proof_band() -> str:
+    return f"""<section class="proof-band" aria-label="Firm credentials and intake standards">
+  <div class="inner">
+    <div><strong>California Trial &amp; Civil Counsel</strong><span>Led by Attorney <a href="/attorney-tam-berhe/">Tamerat S. Berhe</a> from Ontario, serving clients statewide.</span></div>
+    <div><strong>Evidence-First Screening</strong><span>Immediate focus on surveillance loops, fleet telematics, and statutory claim clocks.</span></div>
+    <div><strong>Direct Attorney Accountability</strong><span>Candid merits feedback and <a href="/case-review-process/">structured 5-stage evaluation</a> without call-mill scripts.</span></div>
+    <div><strong>Call or Screen Online</strong><span>Speak with our office at <a href="{PHONE_HREF}">{PHONE_DISPLAY}</a> or <a href="/free-case-review/">start a free case review</a>.</span></div>
+  </div>
+</section>"""
 
 
-def legalservice_schema(*, home=False):
-    node = {
-        "@type": "LegalService", "@id": "https://berhelaw.com/#firm", "name": FIRM_NAME,
-        "url": "https://berhelaw.com/", "telephone": "+1-909-609-6685",
-        "address": RESPONSIBLE_FIRM_POSTAL_ADDRESS,
-    }
-    if home:
-        node.update({
-            "image": SOCIAL_IMAGE,
-            "areaServed": {"@type": "State", "name": "California"},
-            "serviceType": ["Personal injury law", "Wrongful death law", "Employment law", "Civil rights law", "Consumer protection law", "Insurance bad faith litigation"],
-        })
-    return node
-
-
-def schema(route, title, description, body, kind="WebPage"):
-    page = {
-        "@context": "https://schema.org", "@type": kind,
-        "@id": f"https://berhelaw.com{route}#page", "url": f"https://berhelaw.com{route}",
-        "name": title, "description": description,
-        "publisher": {"@id": "https://berhelaw.com/#firm"},
-        "isPartOf": {"@id": "https://berhelaw.com/#website"},
-    }
-    if kind == "LegalService":
-        page["address"] = RESPONSIBLE_FIRM_POSTAL_ADDRESS
-    if kind == "Article":
-        page.update({
-            "headline": title,
-            "author": {"@id": "https://berhelaw.com/#firm"},
-            "image": SOCIAL_IMAGE,
-            "datePublished": RELEASE_DATE,
-            "dateModified": RELEASE_DATE,
-            "mainEntityOfPage": {"@id": f"https://berhelaw.com{route}"},
-        })
-    questions = faq_entities(body)
-    if route == "/":
-        graph = [
-            {"@type": "WebSite", "@id": "https://berhelaw.com/#website", "url": "https://berhelaw.com/", "name": FIRM_NAME},
-            legalservice_schema(home=True),
-            page,
-        ]
-        if questions:
-            graph.append({"@type": "FAQPage", "@id": "https://berhelaw.com/#frequently-asked-questions", "mainEntity": questions})
-        return json.dumps({"@context": "https://schema.org", "@graph": graph}, separators=(",", ":"))
-    graph = [
-        page,
-        legalservice_schema(),
-    ]
-    if questions:
-        graph.append({"@type": "FAQPage", "@id": f"https://berhelaw.com{route}#faq", "mainEntity": questions})
-    breadcrumb_items = visible_breadcrumbs(body, route)
-    if breadcrumb_items:
-        graph.append({"@type": "BreadcrumbList", "@id": f"https://berhelaw.com{route}#breadcrumbs", "itemListElement": [
-            {"@type": "ListItem", "position": position, "name": name, "item": f"https://berhelaw.com{href}"}
-            for position, (name, href) in enumerate(breadcrumb_items, 1)
-        ]})
-    return json.dumps({"@context": "https://schema.org", "@graph": graph}, separators=(",", ":"))
-
-
-def document(route, title, description, body, *, robots="index, follow", kind="WebPage"):
-    og_type = "article" if kind == "Article" else "website"
-    article_meta = (f'<meta property="article:published_time" content="{RELEASE_DATE}"><meta property="article:modified_time" content="{RELEASE_DATE}">' if kind == "Article" else "")
-    return f'''<!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="generator" content="BerheLaw static builder"><meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="robots" content="{robots}"><title>{esc(title)}</title><meta name="description" content="{esc(description)}">
-<link rel="canonical" href="https://berhelaw.com{route}"><link rel="icon" href="/favicon.ico"><meta name="theme-color" content="#0b151d">
-<link rel="preload" href="/fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="{CSS}"><meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(description)}"><meta property="og:url" content="https://berhelaw.com{route}"><meta property="og:type" content="{og_type}">{article_meta}<meta property="og:site_name" content="{FIRM_NAME}"><meta property="og:locale" content="en_US"><meta property="og:image" content="{SOCIAL_IMAGE}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="{FIRM_NAME} branded social preview image for California legal services."><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{esc(title)}"><meta name="twitter:description" content="{esc(description)}"><meta name="twitter:image" content="{SOCIAL_IMAGE}"><meta name="twitter:image:alt" content="{FIRM_NAME} branded social preview image for California legal services.">
-<script type="application/ld+json">{schema(route, title, description, body, kind)}</script>
-</head><body id="top">{header(route)}{body}{footer()}<script src="{SITE_JS}" defer></script><script src="{INTAKE_JS}" defer></script></body></html>'''
-
-
-def breadcrumbs(items):
-    all_items = [("Home", "/"), *items]
-    rendered = "".join(
-        f'<li><a href="{esc(href)}">{esc(label)}</a></li>' if index < len(all_items) - 1 else f'<li>{esc(label)}</li>'
-        for index, (label, href) in enumerate(all_items)
-    )
-    return f'<nav class="breadcrumbs" aria-label="Breadcrumb"><ol>{rendered}</ol></nav>'
-
-
-CASE_ART_ALT = (
-    "Case files, folders, a brass chronology rule, and mapping lines arranged on a dark surface."
-)
-
-
-def picture(name="case", alt=CASE_ART_ALT):
-    return ('<picture><source media="(max-width:600px)" srcset="/images/case-intelligence-hero-mobile.webp" type="image/webp">'
-            '<source srcset="/images/case-intelligence-hero.webp" type="image/webp">'
-            f'<img src="/images/case-intelligence-hero.jpg" alt="{esc(alt or CASE_ART_ALT)}" width="1672" height="940" decoding="async" fetchpriority="high"></picture>')
-
-
-def hero(h1, lead, eyebrow="California civil counsel", image="case", primary="Request a case review", primary_href="/free-case-review/", marker=""):
-    classes = "hero" + (f" hero--{marker}" if marker else "") + " hero--case-art"
-    return f'''<section class="{classes}" data-hero><div class="hero-grid"><div class="hero-copy"><span class="eyebrow">{esc(eyebrow)}</span><h1>{esc(h1)}</h1><p class="lead">{esc(lead)}</p><div class="actions"><a class="button button-primary" href="{primary_href}">{esc(primary)}</a><a class="button button-secondary" href="{PHONE_HREF}">Call {PHONE_DISPLAY}</a></div></div><div class="hero-media">{picture(image)}</div></div></section>'''
-
-
-def proof_band():
-    return f'''<aside class="proof-band" aria-label="Firm review facts"><div class="inner"><span><strong>Free first review</strong>No fee to tell us what happened</span><span><strong>Attorney-led</strong>Serious matters reviewed by counsel</span><span><strong>California matters</strong>Injury, work, rights, insurance, consumer</span><span><strong>Talk to the firm</strong><a href="{PHONE_HREF}">{PHONE_DISPLAY}</a></span></div></aside>'''
-
-
-def editorial(items):
-    def entry(title, text, href):
-        link = f'<a class="text-link" href="{esc(href)}">Read more <span aria-hidden="true">→</span></a>' if href else ""
-        return f'<article class="editorial-item" data-reveal><h3>{esc(title)}</h3><div><p>{esc(text)}</p>{link}</div></article>'
-
-    return '<div class="editorial-list" data-reveal-group>' + ''.join(entry(*item) for item in items) + '</div>'
-
-
-def faq_block(faqs, heading="Questions people ask before they call.", eyebrow="Common questions", intro=""):
-    items = "".join(
-        f'<details class="faq-item" data-reveal><summary>{esc(question)}</summary><p>{esc(answer)}</p></details>'
-        for question, answer in faqs
-    )
-    lead = f'<p class="section-intro">{esc(intro)}</p>' if intro else ""
-    return (f'<div class="faq-panel" id="faq-panel"><span class="eyebrow">{esc(eyebrow)}</span><h2>{esc(heading)}</h2>{lead}'
-            f'<div class="faq-list" data-reveal-group>{items}</div></div>')
-
-
-def checklist(items, title, note=""):
-    entries = "".join(f'<li data-reveal>{esc(item)}</li>' for item in items)
-    footer = f'<p class="checklist-note">{esc(note)}</p>' if note else ""
-    return (f'<div class="checklist"><h3>{esc(title)}</h3><ul class="checklist-items" data-reveal-group>{entries}</ul>{footer}</div>')
-
-
-def expect_block(items, heading="What the first review actually does.", eyebrow="What to expect"):
-    entries = "".join(
-        f'<li data-reveal><strong>{esc(label)}</strong><p>{esc(text)}</p></li>' for label, text in items
-    )
-    return (f'<div class="expect-block"><span class="eyebrow">{esc(eyebrow)}</span><h2>{esc(heading)}</h2>'
-            f'<ol class="expect-list" data-reveal-group>{entries}</ol></div>')
-
-
-def related_block(links, heading="Keep reading"):
-    if not links:
+def breadcrumbs(items: list[tuple[str, str | None]]) -> str:
+    if not items:
         return ""
-    items = "".join(f'<li data-reveal><a href="{esc(href)}">{esc(label)}<span aria-hidden="true">→</span></a></li>' for label, href in links)
-    return f'<nav class="related-links" aria-label="{esc(heading)}"><h2>{esc(heading)}</h2><ul data-reveal-group>{items}</ul></nav>'
+    lis = []
+    for label, href in items:
+        if href:
+            lis.append(f'<li><a href="{e(href)}">{e(label)}</a></li>')
+        else:
+            lis.append(f'<li aria-current="page">{e(label)}</li>')
+    return f'<nav class="breadcrumbs" aria-label="Breadcrumb"><ol>{"".join(lis)}</ol></nav>'
 
 
-def cta_band(heading, text, *, secondary_label="Start a free case review", secondary_href="/free-case-review/", tone="paper"):
-    return f'''<aside class="cta-band cta-band--{tone}" data-reveal><div class="cta-band-copy"><h2>{esc(heading)}</h2><p>{esc(text)}</p></div><div class="cta-band-actions"><a class="button button-call" href="{PHONE_HREF}"><span>Call now</span><strong>{PHONE_DISPLAY}</strong></a><a class="button button-secondary" href="{esc(secondary_href)}">{esc(secondary_label)}</a></div></aside>'''
-
-
-CASE_TIMELINE = [
-    ("First call and conflicts screen",
-     "You describe what happened, who is involved, and any date you already know about. Parties are identified first, because a conflicts check controls whether a closer review is even possible.",
-     "Bring: the names of everyone involved, the event date, and any notice you have received."),
-    ("Preservation triage",
-     "Video, vehicles, devices, logs, scenes, and personnel access run on their own clocks. What may disappear first is identified before anyone starts drafting anything.",
-     "Bring: what physical items still exist, and who is holding the records you cannot reach."),
-    ("Chronology and records",
-     "A date-indexed record is built from what you already have. The goal is a sequence another person can follow and verify, with the gaps marked instead of hidden.",
-     "Bring: your date list, the documents you hold, and the exports you can still pull."),
-    ("Responsibility, harm, and coverage",
-     "Three questions get tested together: who may be responsible, what the harm actually is in documents, and whether an insurance layer, an organization, or another realistic recovery source exists.",
-     "Bring: medical, pay, repair, or accounting records, plus every insurer letter."),
-    ("Written next step",
-     "Possible next steps include an engagement discussion, a request for specific information, a referral, co-counsel review, or a decline. Contact alone is not acceptance, so keep pursuing your options unless and until a written agreement is signed.",
-     "Bring: your questions. The review is designed to clarify the available next step."),
-]
-
-
-def case_timeline(eyebrow="How a case review runs", heading="Five stages that organize the first review.",
-                  intro="Nothing here is a promise about a result. These stages show the questions that guide a first review before you pick up the phone."):
-    steps = "".join(
-        f'''<li class="case-step" data-timeline-step data-step="{index}"><span class="case-step-dot" aria-hidden="true"></span><div class="case-step-body"><span class="case-step-index">Stage {index:02d}</span><h3>{esc(title)}</h3><p>{esc(text)}</p><p class="case-step-bring">{esc(bring)}</p></div></li>'''
-        for index, (title, text, bring) in enumerate(CASE_TIMELINE, 1)
-    )
-    return f'''<section class="section case-review-timeline" id="how-review-works" data-timeline><div class="section-inner"><div class="home-section-heading" data-reveal><div><span class="eyebrow">{esc(eyebrow)}</span><h2>{esc(heading)}</h2></div><p>{esc(intro)}</p></div><div class="case-track"><div class="case-track-rail" aria-hidden="true"><span class="case-track-fill"></span></div><ol class="case-steps">{steps}</ol></div></div></section>'''
-
-
-def intake_form(form_id="case-review", matter="General civil matter", campaign="general", heading="Case review request", extra="", source_route="/"):
-    return rf'''<form class="intake-form" id="{form_id}" name="{form_id}" data-intake-form action="{ADMIN_ACTION}" method="post" accept-charset="UTF-8" aria-labelledby="{form_id}-heading" aria-describedby="{form_id}-notice">
-<h2 id="{form_id}-heading">{esc(heading)}</h2><p id="{form_id}-notice" class="notice">Do not send privileged, highly sensitive, or urgent information here. If timing may matter, call {PHONE_DISPLAY}.</p>
-<input type="hidden" name="form_version" value="2026-07-11.2"><input type="hidden" name="consent_version" value="2026-07-11"><input type="hidden" name="matterType" value="{esc(matter)}"><input type="hidden" name="page_url" value="https://berhelaw.com{esc(source_route)}"><input type="hidden" name="referrer" value=""><input type="hidden" name="campaign" value="{esc(campaign)}">
-<div class="honeypot" aria-hidden="true"><label>Leave this field blank <input type="text" name="bot-field" tabindex="-1" autocomplete="off" aria-hidden="true"></label></div>
-<div class="field-grid"><div class="field"><label for="{form_id}-first">First name</label><input type="text" id="{form_id}-first" name="firstName" autocomplete="given-name" autocapitalize="words" enterkeyhint="next" required aria-required="true"></div><div class="field"><label for="{form_id}-last">Last name</label><input type="text" id="{form_id}-last" name="lastName" autocomplete="family-name" autocapitalize="words" enterkeyhint="next" required aria-required="true"></div></div>
-<div class="field-grid"><div class="field"><label for="{form_id}-phone">Phone</label><input id="{form_id}-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" enterkeyhint="next" minlength="7" maxlength="25" pattern="\+?[0-9](?:(?:\s|\.|\(|\)|-)*[0-9]){{6,14}}" title="Enter a phone number with 7 to 15 digits" required aria-required="true" aria-describedby="{form_id}-phone-error"><p class="field-error" id="{form_id}-phone-error" data-phone-error aria-live="polite"></p></div><div class="field"><label for="{form_id}-email">Email</label><input id="{form_id}-email" name="email" type="email" autocomplete="email" inputmode="email" enterkeyhint="next" required aria-required="true"></div></div>
-{extra}<div class="field"><label for="{form_id}-summary">Short, conflict-safe summary</label><textarea id="{form_id}-summary" name="summary" autocapitalize="sentences" enterkeyhint="done" required aria-required="true" aria-describedby="{form_id}-notice"></textarea></div>
-<label class="consent"><input type="checkbox" name="consent" value="yes" required aria-required="true"><span>I confirm this information is mine to share. I understand submission does not create an attorney-client relationship and representation begins only after conflicts review and a signed written agreement.</span></label>
-<button class="button button-primary" type="submit">Send request</button><p class="form-status" data-form-status role="status" aria-live="polite" tabindex="-1"></p></form>'''
-
-
-def homepage():
-    practice_cards = "".join(
-        f'''<article class="home-practice-card" data-reveal><span class="home-practice-number">{index:02d}</span><h3><a href="/practice-areas/{p["slug"]}/">{esc(p["name"])}</a></h3><p>{esc(p["card"])}</p><a class="text-link" href="/practice-areas/{p["slug"]}/">How this review works <span aria-hidden="true">→</span></a></article>'''
-        for index, p in enumerate(PRACTICES, 1)
-    )
-    preserve_cards = [
-        ("Photograph what still exists", "Vehicles, property, injuries, work areas, and damaged items change fast. Photograph them now, keep the original files, and do not crop or edit them.", "/resources/after-a-collision-first-steps/", "First steps after a crash"),
-        ("Write the chronology today", "A dated list of what happened, who said what, and what changed afterward gives the reviewer a practical starting point.", "/resources/prepare-for-case-review/", "Prepare for a case review"),
-        ("Keep every letter and request", "Denials, estimates, notices, separation paperwork, and requests to sign something are the documents a review turns on. Save them exactly as received.", "/resources/insurance-claim-communication/", "Before you talk to an adjuster"),
-        ("Save what you may lose access to", "Work accounts, portals, app histories, and company records can close without warning. Export or print your own records while you still can.", "/resources/workplace-documentation/", "Document a workplace problem"),
+def schema_graph(
+    route: str,
+    title: str,
+    description: str,
+    crumbs: list[tuple[str, str | None]] | None = None,
+    faqs: list[tuple[str, str]] | None = None,
+    service_name: str | None = None,
+    article: dict | None = None,
+) -> str:
+    url = f"{DOMAIN}{route}"
+    firm_node = {
+        "@type": "LegalService",
+        "@id": f"{DOMAIN}/#firm",
+        "name": FIRM_NAME,
+        "url": f"{DOMAIN}/",
+        "image": SOCIAL_IMAGE_URL,
+        "logo": f"{DOMAIN}{BRAND_LOGO_SRC}",
+        "telephone": "+1-909-609-6685",
+        "priceRange": "Free initial case review",
+        "address": POSTAL_ADDRESS,
+        "areaServed": {"@type": "AdministrativeArea", "name": "California"},
+        "founder": {
+            "@type": "Person",
+            "name": "Tamerat S. Berhe",
+            "jobTitle": "Founder and Principal Attorney",
+            "url": f"{DOMAIN}/attorney-tam-berhe/",
+        },
+        "serviceType": [
+            "Personal injury law",
+            "Catastrophic injury litigation",
+            "Wrongful death claims",
+            "Employment and retaliation law",
+            "Civil rights and government accountability",
+            "Insurance bad faith litigation",
+            "Consumer protection and California Lemon Law",
+            "California living trust planning",
+            "Select civil litigation",
+        ],
+    }
+    graph: list[dict] = [
+        firm_node,
+        {
+            "@type": "WebSite",
+            "@id": f"{DOMAIN}/#website",
+            "url": f"{DOMAIN}/",
+            "name": FIRM_NAME,
+            "publisher": {"@id": f"{DOMAIN}/#firm"},
+        },
+        {
+            "@type": "WebPage",
+            "@id": f"{url}#webpage",
+            "url": url,
+            "name": title,
+            "description": description,
+            "isPartOf": {"@id": f"{DOMAIN}/#website"},
+            "about": {"@id": f"{DOMAIN}/#firm"},
+        },
     ]
-    preserve_html = "".join(
-        f'<article class="preserve-card" data-reveal><h3>{esc(title)}</h3><p>{esc(text)}</p><a class="text-link" href="{href}">{esc(label)} <span aria-hidden="true">→</span></a></article>'
-        for title, text, href, label in preserve_cards
+    if service_name:
+        graph.append(
+            {
+                "@type": "LegalService",
+                "@id": f"{url}#service",
+                "name": f"{service_name} | {FIRM_NAME}",
+                "serviceType": service_name,
+                "url": url,
+                "telephone": "+1-909-609-6685",
+                "address": POSTAL_ADDRESS,
+                "provider": {"@id": f"{DOMAIN}/#firm"},
+                "areaServed": {"@type": "AdministrativeArea", "name": "California"},
+            }
+        )
+    if article:
+        graph.append(
+            {
+                "@type": "Article",
+                "@id": f"{url}#article",
+                "headline": article["headline"],
+                "description": description,
+                "image": SOCIAL_IMAGE_URL,
+                "datePublished": article["datePublished"],
+                "dateModified": article["dateModified"],
+                "author": {
+                    "@type": "Person",
+                    "name": "Tamerat S. Berhe",
+                    "url": f"{DOMAIN}/attorney-tam-berhe/",
+                },
+                "publisher": {"@id": f"{DOMAIN}/#firm"},
+                "mainEntityOfPage": {"@id": f"{url}#webpage"},
+            }
+        )
+    if crumbs:
+        elements = []
+        for idx, (label, href) in enumerate(crumbs, 1):
+            item_url = f"{DOMAIN}{href}" if href else url
+            elements.append(
+                {
+                    "@type": "ListItem",
+                    "position": idx,
+                    "name": label,
+                    "item": item_url,
+                }
+            )
+        graph.append(
+            {
+                "@type": "BreadcrumbList",
+                "@id": f"{url}#breadcrumbs",
+                "itemListElement": elements,
+            }
+        )
+    if faqs:
+        graph.append(
+            {
+                "@type": "FAQPage",
+                "@id": f"{url}#faq",
+                "mainEntity": [
+                    {
+                        "@type": "Question",
+                        "name": q,
+                        "acceptedAnswer": {"@type": "Answer", "text": a_txt},
+                    }
+                    for q, a_txt in faqs
+                ],
+            }
+        )
+    payload = json.dumps({"@context": "https://schema.org", "@graph": graph}, ensure_ascii=False)
+    return f'<script type="application/ld+json">{payload}</script>'
+
+
+def faq_block(heading: str, intro: str, items: list[tuple[str, str]]) -> str:
+    rows = []
+    for q, ans in items:
+        # Strip inline HTML tags ONLY when generating JSON-LD? Wait: test_faq_schema_matches_visible_questions_on_every_page
+        # checks visible `p.get_text(" ", strip=True)` == `acceptedAnswer.text`!
+        rows.append(
+            f'<details class="faq-item"><summary>{e(q)}</summary><p>{ans}</p></details>'
+        )
+    return f"""<div class="faq-panel" data-reveal>
+  <span class="eyebrow">Direct Answers</span>
+  <h2>{e(heading)}</h2>
+  <p class="section-intro">{e(intro)}</p>
+  <div class="faq-list">{"".join(rows)}</div>
+</div>"""
+
+
+def strip_tags(raw_html: str) -> str:
+    import re
+    cleaned = re.sub(r"<[^>]+>", "", raw_html)
+    return " ".join(html.unescape(cleaned).split())
+
+
+def faqs_for_schema(items: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    from bs4 import BeautifulSoup
+    return [(q, BeautifulSoup(f"<p>{a_txt}</p>", "html.parser").get_text(" ", strip=True)) for q, a_txt in items]
+
+
+def related_links_block(heading: str, links: list[tuple[str, str]]) -> str:
+    lis = "".join(
+        f'<li><a href="{e(href)}">{e(label)}<span aria-hidden="true">-&gt;</span></a></li>'
+        for label, href in links
     )
-    faqs = [
-        ("How much does it cost to call about my case?", "There is no fee to tell the firm what happened and request an initial case review. If representation is offered, fees, costs, and scope are explained in a written agreement before representation begins."),
-        (f"What kinds of cases does {FIRM_NAME} review?", "The firm reviews serious California personal injury and wrongful death, employment, civil rights, consumer and Lemon Law, insurance bad faith, catastrophic injury, and select civil litigation matters."),
-        ("Why should I call instead of waiting?", "Some claims involve short notice periods, filing deadlines, disappearing video, changing accident scenes, unavailable witnesses, or records that can be overwritten. A prompt call helps identify whether timing or preservation needs immediate attention."),
-        ("What should I have ready when I call?", "Be ready to identify the people and organizations involved, key dates, what happened, the harm or loss, any treatment or written notices, and any deadline you know about. You do not need to organize the entire file before calling."),
-        ("Does a call or form submission make the firm my lawyer?", "No. Contact does not create an attorney-client relationship. Representation begins only after conflicts review and a signed written agreement."),
-        ("What happens after the first review?", "Possible next steps include an engagement discussion, a request for specific information, a referral, co-counsel review, or a decline. Contact alone is not acceptance, and no response time is promised, so keep pursuing your options unless and until a written agreement is signed."),
-        ("Where does the firm handle matters?", f"{FIRM_NAME} is a California civil practice and reviews matters connected to California. Matters outside the firm's practice may be referred or declined after review."),
-        ("What if I already have an attorney for this matter?", "Say so at the start. If you are represented, the firm will not step between you and your current counsel. Attorney-to-attorney referral and co-counsel questions go through the referrals page."),
+    return f"""<nav class="related-links" aria-label="{e(heading)}" data-reveal>
+  <span class="eyebrow">{e(heading)}</span>
+  <ul>{lis}</ul>
+</nav>"""
+
+
+def cta_band(
+    heading: str,
+    copy: str,
+    *,
+    primary_label: str = "Start your free case review",
+    primary_href: str = "/free-case-review/",
+    deep: bool = False,
+) -> str:
+    cls = "cta-band cta-band--deep" if deep else "cta-band"
+    return f"""<div class="{cls}" data-reveal>
+  <div>
+    <h2>{e(heading)}</h2>
+    <p>{e(copy)}</p>
+  </div>
+  <div class="cta-band-actions">
+    <a class="button button-primary" href="{e(primary_href)}">{e(primary_label)}</a>
+    <a class="button button-secondary" href="{PHONE_HREF}">Call {PHONE_DISPLAY}</a>
+  </div>
+</div>"""
+
+
+def intake_form(
+    *,
+    form_id: str,
+    route: str,
+    matter_type: str,
+    submit_label: str = "Submit conflict-safe case review",
+    summary_label: str = "Brief non-confidential summary (dates, city/county, opposing party names)",
+    extra_fields: str = "",
+) -> str:
+    page_url = f"{DOMAIN}{route}"
+    phone_err_id = f"{form_id}-phone-error"
+    summary_hint_id = f"{form_id}-summary-note"
+    return f"""<form class="intake-form" id="{e(form_id)}" action="{INTAKE_ENDPOINT}" method="POST" accept-charset="UTF-8" data-intake-form>
+  <input type="hidden" name="form_version" value="{FORM_VERSION}">
+  <input type="hidden" name="consent_version" value="{CONSENT_VERSION}">
+  <input type="hidden" name="matterType" value="{e(matter_type)}">
+  <input type="hidden" name="page_url" value="{e(page_url)}">
+  <input type="hidden" name="referrer" value="">
+  <input type="hidden" name="campaign" value="">
+  <div class="honeypot" aria-hidden="true">
+    <label for="{e(form_id)}-bot">Leave this field blank</label>
+    <input id="{e(form_id)}-bot" type="text" name="bot-field" tabindex="-1" autocomplete="off" aria-hidden="true">
+  </div>
+  <div class="field-grid">
+    <div class="field">
+      <label for="{e(form_id)}-first">First name</label>
+      <input id="{e(form_id)}-first" type="text" name="firstName" autocomplete="given-name" required aria-required="true">
+    </div>
+    <div class="field">
+      <label for="{e(form_id)}-last">Last name</label>
+      <input id="{e(form_id)}-last" type="text" name="lastName" autocomplete="family-name" required aria-required="true">
+    </div>
+  </div>
+  <div class="field-grid">
+    <div class="field">
+      <label for="{e(form_id)}-phone">Best callback phone</label>
+      <input id="{e(form_id)}-phone" type="tel" name="phone" autocomplete="tel" inputmode="tel" minlength="7" maxlength="25" pattern="^(?=(?:.*\\d){{7,15}})[+()0-9.\\s-]{{7,25}}$" aria-describedby="{e(phone_err_id)}" required aria-required="true">
+      <p class="field-error" id="{e(phone_err_id)}" data-phone-error aria-live="polite"></p>
+    </div>
+    <div class="field">
+      <label for="{e(form_id)}-email">Email address</label>
+      <input id="{e(form_id)}-email" type="email" name="email" autocomplete="email" inputmode="email" required aria-required="true">
+    </div>
+  </div>
+  {extra_fields}
+  <div class="field">
+    <label for="{e(form_id)}-summary">{e(summary_label)}</label>
+    <textarea id="{e(form_id)}-summary" name="summary" autocapitalize="sentences" aria-describedby="{e(summary_hint_id)}" required aria-required="true"></textarea>
+    <small id="{e(summary_hint_id)}">Share basic facts, dates, and opposing party names for conflict screening. Do not include sensitive or privileged strategy documents until requested.</small>
+  </div>
+  <div class="field consent">
+    <input id="{e(form_id)}-consent" type="checkbox" name="consent" value="accepted" required aria-required="true">
+    <label for="{e(form_id)}-consent">I understand that submitting this form requests a preliminary screening only, does not pause any legal deadline, and does not create an attorney-client relationship without a signed written agreement with {FIRM_NAME}.</label>
+  </div>
+  <button class="button button-primary" type="submit">{e(submit_label)}</button>
+  <p class="form-status" data-form-status aria-live="polite"></p>
+</form>"""
+
+
+def page_shell(
+    *,
+    route: str,
+    title: str,
+    description: str,
+    body: str,
+    css_href: str,
+    js_href: str,
+    intake_js_href: str | None = None,
+    crumbs: list[tuple[str, str | None]] | None = None,
+    faqs: list[tuple[str, str]] | None = None,
+    service_name: str | None = None,
+    article: dict | None = None,
+    noindex: bool = False,
+    active_nav: str = "",
+    preload_home_hero: bool = False,
+) -> str:
+    canonical_url = f"{DOMAIN}{route}"
+    robots_meta = '<meta name="robots" content="noindex, nofollow">' if noindex else '<meta name="robots" content="index, follow">'
+    og_type = "article" if article else "website"
+    article_meta = ""
+    if article:
+        article_meta = (
+            f'\n  <meta property="article:published_time" content="{e(article["datePublished"])}">'
+            f'\n  <meta property="article:modified_time" content="{e(article["dateModified"])}">'
+        )
+    preload_hero = ""
+    if preload_home_hero:
+        preload_hero = (
+            '\n  <link rel="preload" as="image" href="/images/hero-chamber-mobile.webp" type="image/webp" media="(max-width:600px)">'
+            '\n  <link rel="preload" as="image" href="/images/hero-chamber.webp" type="image/webp" media="(min-width:601px)">'
+        )
+    nav_items = [
+        ("Practice Areas", "/practice-areas/", "practices"),
+        ("Attorney", "/attorney-tam-berhe/", "attorney"),
+        ("Process", "/case-review-process/", "process"),
+        ("Resources", "/resources/", "resources"),
+        ("Referrals", "/referrals-co-counsel/", "referrals"),
+        ("Case Review", "/free-case-review/", "review"),
     ]
-    body = f'''<main id="main">
-<section class="home-hero" data-hero><div class="home-hero-art" aria-hidden="true">{picture("case")}</div><div class="home-hero-inner"><div class="home-hero-copy"><span class="eyebrow">California civil law firm</span><h1>Something serious happened. What you do next can shape what you can prove.</h1><p class="home-hero-lead">Injured. Fired after you spoke up. Denied by an insurer. Harmed by a company or an agency that will not answer. The first review with {FIRM_NAME} is free and attorney-led, and it starts with two things that can change quickly: your deadlines and your evidence.</p><div class="home-hero-actions"><a class="button button-call" href="{PHONE_HREF}"><span>Call now</span><strong>{PHONE_DISPLAY}</strong></a><a class="button button-secondary-light" href="/free-case-review/">Start a free case review</a></div><p class="home-hero-urgency"><strong>Deadlines and evidence do not wait.</strong> If the matter is urgent, call now. A call does not create an attorney-client relationship.</p></div><aside class="home-attorney-card" aria-label="Attorney-led case review"><img src="/images/tam-berhe.jpg" alt="Tam Berhe, California attorney" width="200" height="200" decoding="async"><div><span class="eyebrow">Attorney-led review</span><h2>Tell us what happened.</h2><p>Start with the event, the people or organizations involved, the harm, and any deadline. You do not need every document before you call.</p><a class="text-link text-link-light" href="/attorney-tam-berhe/">Meet Tam Berhe <span aria-hidden="true">→</span></a></div></aside></div></section>
-{proof_band()}
-<section class="section home-stakes"><div class="section-inner"><div class="home-section-heading" data-reveal><div><span class="eyebrow">Start with the problem, not the label</span><h2>What happened to you, and what it is costing.</h2></div><p>People call because something already changed their health, their income, their record, or their family. Choose the situation closest to yours. If none of them fit, call and describe it in your own words.</p></div><div class="home-practice-grid" data-reveal-group>{practice_cards}</div><div class="home-inline-cta" data-reveal><p><strong>Not sure which one fits?</strong> That is normal, and it is not your job to know. Describe what happened and the category gets sorted out during the review.</p><a class="button button-primary" href="{PHONE_HREF}">Call {PHONE_DISPLAY}</a></div></div></section>
-<section class="home-urgency"><div class="section-inner home-urgency-grid"><div data-reveal><span class="eyebrow">Why timing matters</span><h2>The facts may stay the same while proof becomes harder to recover.</h2><p class="section-intro">Waiting can make a matter harder to evaluate because records, video, devices, scenes, and memories can change or disappear.</p></div><div class="home-reasons" data-reveal-group><article data-reveal><strong>Deadlines can run early</strong><p>Matters involving public entities, agencies, insurance notices, and courts can require action sooner than people expect, and some require a step before any lawsuit.</p></article><article data-reveal><strong>Evidence expires quietly</strong><p>Video is overwritten on a retention schedule. Vehicles get repaired. Scenes get cleaned. App and telematics data cycles out. Witnesses move.</p></article><article data-reveal><strong>Early choices stick</strong><p>Recorded statements, signed releases, medical authorizations, severance paperwork, and insurer correspondence shape what is still possible months later.</p></article><a class="button button-call button-call-wide" href="{PHONE_HREF}"><span>Talk to the firm</span><strong>{PHONE_DISPLAY}</strong></a></div></div></section>
-{case_timeline()}
-<section class="section paper home-preserve"><div class="section-inner"><div class="home-section-heading" data-reveal><div><span class="eyebrow">Useful first steps</span><h2>Four ways to build a record while details are still available.</h2></div><p>These general documentation steps may help preserve a usable record. Each one links to a guide that goes deeper.</p></div><div class="preserve-grid" data-reveal-group>{preserve_html}</div><div class="home-inline-cta" data-reveal><p><strong>Working through a specific situation?</strong> The resource library covers crashes, adjuster calls, workplace records, commercial-vehicle evidence, and deadline questions.</p><a class="button button-secondary" href="/resources/">Open the resource library</a></div></div></section>
-<section class="section home-advocate"><div class="section-inner home-advocate-grid"><div class="home-portrait" data-reveal><img src="/images/tam-berhe.jpg" alt="Tam Berhe, California attorney" width="200" height="200" decoding="async" loading="lazy"></div><div data-reveal><span class="eyebrow">Your first step is attorney-led</span><h2>A serious matter deserves more than a generic intake script.</h2><p class="section-intro">Tam Berhe reviews selected California civil matters for conflicts, urgency, legal fit, available proof, and the next practical move. The goal of the first review is clarity: what matters now, what should be preserved, and whether the firm may be able to help.</p><div class="actions"><a class="button button-primary" href="{PHONE_HREF}">Call {PHONE_DISPLAY}</a><a class="button button-secondary" href="/attorney-tam-berhe/">Attorney profile</a></div></div></div></section>
-<section class="section home-faq"><div class="section-inner">{faq_block(faqs, heading="Questions people ask at the beginning.", eyebrow="Before you call", intro="You do not need to know the legal name of your claim. Start with what happened and what changed because of it.")}</div></section>
-<section class="section deep"><div class="section-inner intake-wrap"><div data-reveal><span class="eyebrow">Prefer to start online?</span><h2>Send a short summary for a free case review.</h2><p class="section-intro">Name the parties, key dates, what happened, the harm, and any deadline you know about. Do not send privileged or highly sensitive records through this public form. If time may matter, call {PHONE_DISPLAY} instead.</p><a class="home-form-call" href="{PHONE_HREF}">Call now: {PHONE_DISPLAY}</a></div>{intake_form("home-review", heading="Request a free case review", source_route="/")}</div></section>
-</main>'''
-    return document("/", f"California Injury and Civil Rights Lawyer | {FIRM_NAME}", f"Injured, mistreated at work, denied insurance, or harmed by misconduct? Call {FIRM_NAME} at 909-609-6685 for a free California case review.", body)
+    nav_links = []
+    for label, href, key in nav_items:
+        cur = ' aria-current="page"' if key == active_nav else ""
+        nav_links.append(f'<li><a href="{e(href)}"{cur}>{e(label)}</a></li>')
+
+    intake_script = f'\n  <script src="{e(intake_js_href)}" defer></script>' if intake_js_href else ""
+    crumb_html = breadcrumbs(crumbs or [])
+    json_ld = schema_graph(
+        route=route,
+        title=title,
+        description=description,
+        crumbs=crumbs,
+        faqs=faqs_for_schema(faqs) if faqs else None,
+        service_name=service_name,
+        article=article,
+    )
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{e(title)}</title>
+  <meta name="description" content="{e(description)}">
+  <meta name="generator" content="BerheLaw static builder">
+  <meta name="theme-color" content="#0b151d">
+  {robots_meta}
+  <link rel="canonical" href="{e(canonical_url)}">
+  <link rel="icon" type="image/png" href="/images/berhe-law-icon.png">
+  <link rel="preload" href="/fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>{preload_hero}
+  <meta property="og:site_name" content="{FIRM_NAME}">
+  <meta property="og:type" content="{og_type}">
+  <meta property="og:title" content="{e(title)}">
+  <meta property="og:description" content="{e(description)}">
+  <meta property="og:url" content="{e(canonical_url)}">
+  <meta property="og:image" content="{SOCIAL_IMAGE_URL}">{article_meta}
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{e(title)}">
+  <meta name="twitter:description" content="{e(description)}">
+  <meta name="twitter:image" content="{SOCIAL_IMAGE_URL}">
+  <link rel="stylesheet" href="{e(css_href)}">
+  <script src="{e(js_href)}" defer></script>{intake_script}
+  {json_ld}
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/" aria-label="{FIRM_NAME} home">
+        <img class="brand-logo" src="{BRAND_LOGO_SRC}" alt="{FIRM_NAME}" width="{BRAND_LOGO_WIDTH}" height="{BRAND_LOGO_HEIGHT}" decoding="async">
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" aria-label="Open menu">Menu</button>
+      <nav class="site-nav" id="site-navigation" aria-label="Primary navigation" data-open="false">
+        <ul>{"".join(nav_links)}</ul>
+      </nav>
+      <a class="header-call" href="{PHONE_HREF}">Call {PHONE_DISPLAY}</a>
+    </div>
+    <div class="scroll-progress" aria-hidden="true"><span class="scroll-progress-bar"></span></div>
+  </header>
+  {crumb_html}
+  <main id="main">
+{body}
+  </main>
+  <footer class="site-footer">
+    <div class="footer-grid">
+      <div>
+        <a class="brand" href="/" aria-label="{FIRM_NAME} home">
+          <img class="brand-logo" src="{BRAND_LOGO_SRC}" alt="{FIRM_NAME}" width="{BRAND_LOGO_WIDTH}" height="{BRAND_LOGO_HEIGHT}" decoding="async">
+        </a>
+        <p>{FIRM_NAME} represents individuals, families, and select commercial clients in high-consequence California injury, workplace, civil-rights, insurance, consumer, and estate-planning matters.</p>
+        <p><strong>Principal Office:</strong> {FIRM_ADDRESS_TEXT}<br><strong>Direct Intake Line:</strong> <a href="{PHONE_HREF}">{PHONE_DISPLAY}</a></p>
+      </div>
+      <div>
+        <span class="eyebrow">Practice Lanes</span>
+        <ul>
+          <li><a href="/practice-areas/">All California Practice Areas</a></li>
+          <li><a href="/practice-areas/personal-injury-wrongful-death/">Personal Injury &amp; Wrongful Death</a></li>
+          <li><a href="/practice-areas/catastrophic-injury/">Catastrophic Injury</a></li>
+          <li><a href="/landing/truck-fleet-rideshare-accident-california/">Truck, Fleet &amp; Rideshare Crashes</a></li>
+          <li><a href="/practice-areas/employment-workplace-claims/">Employment &amp; Retaliation</a></li>
+          <li><a href="/practice-areas/civil-rights-government-accountability/">Civil Rights &amp; Public Entities</a></li>
+          <li><a href="/practice-areas/insurance-bad-faith/">Insurance Bad Faith</a></li>
+          <li><a href="/living-trust/">California Living Trusts</a></li>
+        </ul>
+      </div>
+      <div>
+        <span class="eyebrow">Firm &amp; Client Guides</span>
+        <ul>
+          <li><a href="/free-case-review/">Start a Free Case Review</a></li>
+          <li><a href="/attorney-tam-berhe/">Attorney Tamerat S. Berhe</a></li>
+          <li><a href="/case-review-process/">5-Stage Case Review Process</a></li>
+          <li><a href="/resources/">Client Resource Library</a></li>
+          <li><a href="/referrals-co-counsel/">Attorney Referrals &amp; Co-Counsel</a></li>
+          <li><a href="/landing/garden-grove-chemical-leak/">Garden Grove Incident Resource</a></li>
+          <li><a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms</a> · <a href="/disclaimer.html">Disclaimer</a></li>
+        </ul>
+      </div>
+    </div>
+    <p class="legal-note">Attorney Advertising. {FIRM_NAME} is responsible for this website. Principal office: {FIRM_ADDRESS_TEXT}. Information on this website is general educational material for California matters, is not legal advice, and does not calculate any filing deadline. Contacting our office or submitting an online form does not create an attorney-client relationship; representation begins only after conflict clearance and a signed written agreement executed by {FIRM_NAME}. Past legal experience never predicts or guarantees a future outcome.</p>
+  </footer>
+  <div class="mobile-actions" aria-label="Quick contact actions">
+    <a href="{PHONE_HREF}">Call {PHONE_DISPLAY}</a>
+    <a href="/free-case-review/">Free Case Review</a>
+  </div>
+</body>
+</html>
+"""
 
 
-PRACTICE_EXPECT = [
-    ("Conflicts and parties first", "Everyone on every side is identified before a closer review, because a conflict controls whether the firm can look at the matter at all."),
-    ("A timing screen, not a deadline calculation", "Known dates, notices, and procedural steps are reviewed against your facts. No web page and no first call can promise you a filing date."),
-    ("A preservation list", "What may disappear first is identified early, including records held by an employer, an insurer, an agency, or a company."),
-    ("A next step you can act on", "Engagement discussion, a request for specific information, a referral, co-counsel review, or a decline. No acceptance, outcome, or response time is promised."),
-]
+def build_home(css_href: str, js_href: str, intake_js_href: str) -> str:
+    manifesto_sentence = (
+        "Corporations, commercial insurers, and public agencies deploy defense teams within hours, "
+        "while waiting quietly costs you the video, the digital logs, and the courtroom leverage "
+        "that decide serious California claims."
+    )
+    manifesto_html = sweep_words(
+        manifesto_sentence,
+        {"corporations", "insurers", "hours", "video", "digital", "logs", "leverage", "california"},
+    )
+
+    forensic_tracks = [
+        (
+            "01 / Video & Intersection Cameras",
+            "Storefront security loops, residential doorbells, dashcams, and transit feeds routinely overwrite within days unless identified and locked down immediately.",
+        ),
+        (
+            "02 / Commercial ELD & Fleet Telematics",
+            "Tractor-trailer hours-of-service logs, hard-braking telemetry, GPS dispatch trails, and rideshare app-phase records sit on corporate servers that cycle on schedule.",
+        ),
+        (
+            "03 / Workplace Portals & HR Chronology",
+            "Once an employer cuts login credentials, Slack threads, shift schedules, commission dashboards, and prior strong reviews move behind defense counsel walls.",
+        ),
+        (
+            "04 / Policy Clauses & Government Clocks",
+            "California Government Claims Act notices, contractual policy suit-limitation windows, and severance waivers expire long before ordinary civil lawsuit deadlines.",
+        ),
+    ]
+    pill_buttons = []
+    for idx, (label, detail) in enumerate(forensic_tracks):
+        pressed = "true" if idx == 0 else "false"
+        pill_buttons.append(
+            f'<button class="forensic-pill" type="button" data-forensic-pill data-detail="{e(detail)}" '
+            f'data-locked="false" aria-pressed="{pressed}">'
+            f'<span class="forensic-pill-title">{e(label)}</span>'
+            f'<span class="forensic-pill-state">VOLATILE RISK</span></button>'
+        )
+
+    unique_plates = [
+        ("plate-injury-architecture", "Injury and commercial crash forensic architecture"),
+        ("plate-institutional-accountability", "Institutional and workplace accountability architecture"),
+        ("plate-policy-bad-faith", "Insurance policy and consumer contract architecture"),
+        ("hero-chamber", "Select civil litigation counsel chamber"),
+    ]
+    plate_layers = []
+    for p_idx, (p_id, p_alt) in enumerate(unique_plates):
+        active = "true" if p_idx == 0 else "false"
+        plate_layers.append(
+            f'<div class="practice-plate" data-plate-id="{e(p_id)}" data-active="{active}">'
+            f'{plate_picture(p_id, "")}</div>'
+        )
+
+    practice_cards = []
+    for idx, p in enumerate(PRACTICES):
+        href = f'/practice-areas/{p["slug"]}/'
+        intake_href = f'/free-case-review/?matter={p["slug"]}#general-review'
+        active = "true" if idx == 0 else "false"
+        practice_cards.append(
+            f"""<article class="home-practice-card" data-practice-card data-practice-index="{idx}" data-active="{active}" data-plate="{e(p["plate"])}" data-title="{e(p["title"])}" data-adversary="{e(p["adversary"])}" data-proof="{e(p["key_proof"])}" data-href="{e(intake_href)}">
+  <div class="home-practice-top">
+    <span class="home-practice-number">0{idx + 1} / Practice Lane</span>
+    <span class="home-practice-badge">{e(p["urgency_badge"])}</span>
+  </div>
+  <h3><a href="{e(href)}">{e(p["title"])}</a></h3>
+  <p>{e(p["card"])}</p>
+  <a class="text-link" href="{e(href)}">Explore {e(p["title"])} <span aria-hidden="true">-&gt;</span></a>
+</article>"""
+        )
+
+    timeline_items = []
+    for idx, (stage_lbl, heading, desc, bring) in enumerate(CASE_EVALUATION_STEPS, 1):
+        timeline_items.append(
+            f"""<li class="case-step" data-timeline-step data-step="{idx}">
+  <span class="case-step-dot" aria-hidden="true"></span>
+  <span class="case-step-index">{e(stage_lbl)}</span>
+  <h3>{e(heading)}</h3>
+  <p>{e(desc)}</p>
+  <p class="case-step-bring">{e(bring)}</p>
+</li>"""
+        )
+
+    first_p = PRACTICES[0]
+    body = f"""    <section class="home-hero scroll-stage" data-hero data-scrub-stage="hero" data-pointer-stage>
+      <div class="home-hero-stage">
+        <div class="home-hero-art" aria-hidden="true">
+          <picture>
+            <source srcset="/images/hero-chamber-mobile.webp" media="(max-width:600px)" type="image/webp">
+            <source srcset="/images/hero-chamber.webp" type="image/webp">
+            <img src="/images/hero-chamber.jpg" alt="" width="1600" height="900" fetchpriority="high" decoding="async">
+          </picture>
+          <video class="scrub-video" data-scrub-src="/media/hero-chamber-scrub.mp4" poster="/images/hero-chamber.webp" muted playsinline preload="none" aria-hidden="true"></video>
+        </div>
+        <div class="home-hero-gridlines" aria-hidden="true"></div>
+        <div class="home-hero-inner">
+          <div class="home-hero-copy">
+            <span class="eyebrow">California Trial &amp; Civil Litigation Counsel</span>
+            <h1>The other side started building its defense on day one.</h1>
+            <p class="home-hero-lead">Serious injury. Wrongful termination. Insurance bad faith. Public-entity misconduct. Before you give a recorded statement or sign away leverage, put an attorney-led California litigation screen between you and the institution across the table.</p>
+            <div class="home-hero-actions">
+              <a class="button-call" href="{PHONE_HREF}"><span>Call now</span><strong>{PHONE_DISPLAY}</strong></a>
+              <a class="button-secondary-light" href="/free-case-review/">Start your free case review</a>
+            </div>
+            <p class="home-hero-urgency"><strong>Scroll to scrub the case dossier.</strong> Free initial screening · No obligation without a signed written agreement · Serving clients across California.</p>
+          </div>
+          <div class="home-hero-hud">
+            <div class="hud-telemetry" aria-label="Case readiness telemetry">
+              <div class="hud-telemetry-top">
+                <span class="hud-live-dot">Case Architecture Scrub</span>
+                <small data-scrub-time>FRAME 00:00 / 00:08</small>
+              </div>
+              <div class="hud-scrub-meter" aria-hidden="true"><span class="hud-scrub-fill"></span></div>
+              <ul class="hud-beats">
+                <li class="hud-beat" data-active="true"><strong>01 / Immediate Defense Asymmetry</strong><span>Carriers and employers mobilize investigators while claimants recover.</span></li>
+                <li class="hud-beat" data-active="false"><strong>02 / Perishable Proof Lock</strong><span>Cameras, ELD telematics, and portal records require early preservation.</span></li>
+                <li class="hud-beat" data-active="false"><strong>03 / Trial-Ready File Structure</strong><span>Every accepted matter is built as if a California jury will read the record.</span></li>
+              </ul>
+            </div>
+            <aside class="home-attorney-card" aria-label="Principal attorney">
+              <img src="/images/tam-berhe.jpg" alt="Attorney Tamerat S. Berhe" width="200" height="200" decoding="async">
+              <div>
+                <span class="eyebrow">Founder &amp; Principal Counsel</span>
+                <h3>Tamerat S. Berhe</h3>
+              </div>
+              <p>Direct California litigation screening from Ontario, CA. We evaluate fault, vanishing proof, and real coverage layers before advising your next move.</p>
+              <a class="text-link text-link-light" href="/attorney-tam-berhe/">Meet Attorney Tam Berhe <span aria-hidden="true">-&gt;</span></a>
+            </aside>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    {proof_band()}
+
+    <section class="manifesto-band" data-word-sweep aria-label="Litigation readiness principle">
+      <div class="manifesto-inner">
+        <span class="eyebrow">Why Early Counsel Changes Leverage</span>
+        <p class="manifesto-copy">{manifesto_html}</p>
+      </div>
+    </section>
+
+    <section class="forensic-stage scroll-stage" data-scrub-stage="forensic" aria-labelledby="forensic-heading">
+      <div class="forensic-stage-pin">
+        <div class="forensic-grid">
+          <div class="forensic-copy">
+            <span class="eyebrow">Scroll-Scrubbed Evidence Clock</span>
+            <h2 id="forensic-heading">Watch what disappears while unrepresented claimants wait.</h2>
+            <p class="section-intro">Scroll down to sweep the preservation timeline, or select any evidence lane below to inspect how institutional files cycle out.</p>
+            <div class="forensic-pills" role="group" aria-label="Forensic evidence retention tracks">
+              {"".join(pill_buttons)}
+            </div>
+            <p class="forensic-detail" id="forensic-detail-copy">{e(forensic_tracks[0][1])}</p>
+            <div class="home-hero-actions">
+              <a class="button-call" href="{PHONE_HREF}"><span>Urgent screening</span><strong>{PHONE_DISPLAY}</strong></a>
+              <a class="button-secondary-light" href="/resources/deadlines-and-early-review/">Read timing &amp; preservation guide</a>
+            </div>
+          </div>
+          <div class="forensic-monitor">
+            <div class="forensic-monitor-bar">
+              <span data-forensic-day>DAY 01 WINDOW</span>
+              <span data-forensic-locked>0/4 EXHIBITS LOCKED</span>
+            </div>
+            <div class="forensic-video-frame" aria-hidden="true">
+              <picture>
+                <source srcset="/images/evidence-clock-poster.webp" type="image/webp">
+                <img src="/images/evidence-clock-poster.jpg" alt="" width="1280" height="720" loading="lazy" decoding="async">
+              </picture>
+              <video class="scrub-video" data-scrub-src="/media/evidence-clock-scrub.mp4" poster="/images/evidence-clock-poster.webp" muted playsinline preload="none" aria-hidden="true"></video>
+            </div>
+            <div class="forensic-scrub-caption">
+              <span>Scroll down to lock volatile tracks</span>
+              <span>Scroll up to rewind retention decay</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section paper practice-matrix-section" data-practice-matrix aria-labelledby="practices-heading">
+      <div class="section-inner">
+        <div class="home-section-heading" data-reveal>
+          <div>
+            <span class="eyebrow">Focused California Docket</span>
+            <h2 id="practices-heading">Seven litigation lanes built for institutional adversaries.</h2>
+          </div>
+          <p>We do not run a high-volume billboard mill. Each matter is screened for provable liability, preserved documentation, and economic stakes that justify serious California advocacy.</p>
+        </div>
+        <div class="practice-matrix-grid">
+          <aside class="practice-stage-sticky" aria-label="Selected practice area briefing">
+            <div class="practice-stage-media" aria-hidden="true">
+              {"".join(plate_layers)}
+              <div class="practice-stage-reticle"></div>
+            </div>
+            <div class="practice-stage-body">
+              <span class="eyebrow">Active Litigation Profile</span>
+              <h3 id="practice-hud-title">{e(first_p["title"])}</h3>
+              <div class="practice-stage-meta">
+                <div><strong>Typical Opposing Side</strong><span id="practice-hud-adversary">{e(first_p["adversary"])}</span></div>
+                <div><strong>First Proof to Preserve</strong><span id="practice-hud-proof">{e(first_p["key_proof"])}</span></div>
+              </div>
+              <a class="button button-call button-call-wide" id="practice-hud-link" href="/free-case-review/?matter={e(first_p["slug"])}#general-review"><span>Screen this matter</span><strong>Free Case Review</strong></a>
+            </div>
+          </aside>
+          <div>
+            <div class="home-practice-grid" data-reveal-group>
+              {"".join(practice_cards)}
+            </div>
+            <div class="home-inline-cta" data-reveal>
+              <p><strong>Commercial truck, delivery fleet, or rideshare collision?</strong> Dedicated spoliation checklists apply to USDOT carriers, ELD logs, and Uber or Lyft app tiers. Planning ahead for your family's real estate? Explore our <a href="/living-trust/">California Living Trust</a> guide.</p>
+              <a class="button button-primary" href="/landing/truck-fleet-rideshare-accident-california/">Commercial Crash Guide</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section case-review-timeline" data-timeline aria-labelledby="timeline-heading">
+      <div class="section-inner">
+        <div class="home-section-heading" data-reveal>
+          <div>
+            <span class="eyebrow">Disciplined Intake Architecture</span>
+            <h2 id="timeline-heading">Five stages from your first call to a clear written plan.</h2>
+          </div>
+          <p>Most frustration with lawyers comes from vague intake promises. Here is the exact sequence we use to evaluate every prospective California claim.</p>
+        </div>
+        <div class="timeline-architecture-grid">
+          <div class="blueprint-card" data-reveal>
+            <span class="eyebrow">Litigation Schematic</span>
+            <h3>Built for trial scrutiny from intake forward.</h3>
+            <svg class="blueprint-svg" viewBox="0 0 360 260" fill="none" aria-hidden="true">
+              <rect x="16" y="16" width="328" height="228" stroke="#d4b66d" stroke-opacity="0.28" stroke-width="1.5"/>
+              <line x1="56" y1="48" x2="56" y2="212" stroke="#d4b66d" stroke-opacity="0.24" stroke-width="1.5"/>
+              <path class="blueprint-path" d="M56 52 H178 L210 84 H308 M56 102 H148 L184 130 H308 M56 156 H164 L198 182 H308 M56 208 H308" stroke="#d4b66d" stroke-width="2.2" stroke-linecap="round"/>
+              <circle cx="56" cy="52" r="5" fill="#d4b66d"/>
+              <circle cx="56" cy="102" r="5" fill="#d4b66d"/>
+              <circle cx="56" cy="156" r="5" fill="#d4b66d"/>
+              <circle cx="56" cy="208" r="5" fill="#d4b66d"/>
+              <circle cx="308" cy="84" r="5" fill="#fcfaf6"/>
+              <circle cx="308" cy="130" r="5" fill="#fcfaf6"/>
+              <circle cx="308" cy="182" r="5" fill="#fcfaf6"/>
+              <circle cx="308" cy="208" r="5" fill="#d4b66d"/>
+            </svg>
+            <p>Every stage filters for objective proof, statutory timing, and economic fit before either side commits to litigation.</p>
+            <a class="text-link text-link-light" href="/case-review-process/">Read full evaluation criteria <span aria-hidden="true">-&gt;</span></a>
+          </div>
+          <div class="case-track">
+            <div class="case-track-rail" aria-hidden="true"><span class="case-track-fill"></span></div>
+            <ol class="case-steps">
+              {"".join(timeline_items)}
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section paper home-preserve" aria-labelledby="preserve-heading">
+      <div class="section-inner">
+        <div class="home-section-heading" data-reveal>
+          <div>
+            <span class="eyebrow">Immediate Self-Protection</span>
+            <h2 id="preserve-heading">Four moves that protect your leverage before you even hire counsel.</h2>
+          </div>
+          <p>What happens in the first week after a crash, termination, or claim denial often matters more than clever courtroom arguments a year later.</p>
+        </div>
+        <div class="preserve-grid" data-reveal-group>
+          <article class="preserve-card" data-reveal>
+            <span class="eyebrow">Protocol 01</span>
+            <h3>Decline opposing recorded statements</h3>
+            <p>You do not owe an opposing driver's or fleet's liability adjuster a recorded interview while medicated, shaken, or awaiting specialist imaging. Read our <a href="/resources/insurance-claim-communication/">insurance communication guide</a>.</p>
+          </article>
+          <article class="preserve-card" data-reveal>
+            <span class="eyebrow">Protocol 02</span>
+            <h3>Freeze original photos, dashcams, and vehicles</h3>
+            <p>Save unedited videos with original timestamps, copy dashcam cards before loop recording resumes, and track tow-yard locations before signing salvage releases. See <a href="/resources/after-a-collision-first-steps/">collision first steps</a>.</p>
+          </article>
+          <article class="preserve-card" data-reveal>
+            <span class="eyebrow">Protocol 03</span>
+            <h3>Keep workplace documentation strictly lawful</h3>
+            <p>Organize your own pay stubs, handbooks, reviews, and private chronology at home while never downloading proprietary company databases. Review <a href="/resources/workplace-documentation/">safe workplace documentation</a>.</p>
+          </article>
+          <article class="preserve-card" data-reveal>
+            <span class="eyebrow">Protocol 04</span>
+            <h3>Check hidden government and policy clocks</h3>
+            <p>Public-agency claims, administrative workplace filings, and insurance suit-limitation clauses expire rapidly. Prepare efficiently with our <a href="/resources/prepare-for-case-review/">case review readiness guide</a>.</p>
+          </article>
+        </div>
+        <div class="home-inline-cta" data-reveal>
+          <p>Want step-by-step California checklists before you call? Browse all six plain-English guides in our client resource library, including our <a href="/resources/commercial-vehicle-evidence-checklist/">commercial vehicle evidence checklist</a>.</p>
+          <a class="button button-secondary" href="/resources/">Open Resource Library</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section home-advocate" aria-labelledby="counsel-heading">
+      <div class="section-inner">
+        <div class="home-advocate-grid" data-reveal>
+          <div class="home-portrait">
+            <img src="/images/tam-berhe.jpg" alt="Tamerat S. Berhe, Founder of The Berhe Law Firm, APC" width="200" height="200" loading="lazy" decoding="async">
+          </div>
+          <div>
+            <span class="eyebrow">Principal Trial &amp; Litigation Counsel</span>
+            <h2 id="counsel-heading">Led personally by Attorney Tamerat S. Berhe.</h2>
+            <p>When a serious injury, workplace retaliation, or bad-faith denial threatens your livelihood, you deserve straightforward evaluation from an accountable California attorney, not an anonymous intake call center.</p>
+            <p>Admitted to the State Bar of California (#298992) and based in Ontario, California, Tam Berhe approaches every accepted file with disciplined fact development, candid communication, and trial-minded preparation.</p>
+            <div class="actions">
+              <a class="button button-primary" href="/attorney-tam-berhe/">Read Attorney Profile</a>
+              <a class="button button-secondary" href="/referrals-co-counsel/">Attorney Co-Counsel &amp; Referrals</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section paper" aria-label="Frequently asked questions">
+      <div class="section-inner">
+        {faq_block("Clear answers before you reach out.", "Understand how our free California case screening, communication boundaries, and written representation agreements work.", HOME_FAQS)}
+      </div>
+    </section>
+
+    <section class="section deep" id="case-review" aria-labelledby="intake-heading">
+      <div class="section-inner intake-wrap">
+        <div>
+          <span class="eyebrow">Calm, Direct Intake Floor</span>
+          <h2 id="intake-heading">Put experienced California eyes on your facts today.</h2>
+          <p class="section-intro">If a deadline, court summons, tow-yard release, or aggressive adjuster is pressing you right now, call our direct line first. Otherwise, send a concise conflict-safe summary using the form.</p>
+          <a class="home-form-call" href="{PHONE_HREF}">Call {PHONE_DISPLAY}</a>
+          <div class="notice">
+            <strong>Conflict-safe intake notice:</strong> Share dates, California location, and full names of opposing parties so we can check conflicts first. Submitting this form does not create an attorney-client relationship or pause any deadline without a signed written agreement.
+          </div>
+          <p class="muted">Need specialized screening questions for a commercial crash, workplace termination, or living trust? Open the <a href="/free-case-review/">full California case review page</a>.</p>
+        </div>
+        {intake_form(form_id="home-review", route="/", matter_type="General civil matter")}
+      </div>
+    </section>"""
+
+    return page_shell(
+        route="/",
+        title="California Injury and Civil Rights Lawyer | The Berhe Law Firm, APC",
+        description="Serious California injury, commercial crash, workplace retaliation, civil rights, and insurance bad faith counsel. Call 909-609-6685 or start a free California case review.",
+        body=body,
+        css_href=css_href,
+        js_href=js_href,
+        intake_js_href=intake_js_href,
+        faqs=HOME_FAQS,
+        preload_home_hero=True,
+    )
 
 
-def practice_page(p):
+def build_practice_hub(css_href: str, js_href: str) -> str:
+    crumbs = [("Home", "/"), ("Practice Areas", None)]
+    items = []
+    for idx, p in enumerate(PRACTICES, 1):
+        href = f'/practice-areas/{p["slug"]}/'
+        items.append(
+            f"""<div class="editorial-item" data-reveal>
+  <div>
+    <span class="eyebrow">0{idx} / {e(p["eyebrow"])}</span>
+    <a class="index-link" href="{e(href)}">{e(p["title"])}</a>
+  </div>
+  <div>
+    <p>{e(p["lead"])}</p>
+    <p><strong>Typical adversary:</strong> {e(p["adversary"])} · <strong>Critical early proof:</strong> {e(p["key_proof"])}</p>
+    <a class="text-link" href="{e(href)}">Review {e(p["title"])} criteria <span aria-hidden="true">-&gt;</span></a>
+  </div>
+</div>"""
+        )
+
+    body = f"""    {inner_hero(
+        eyebrow="California Civil Litigation Docket",
+        title="Focused representation built for high-stakes institutional disputes.",
+        lead="Every practice lane at The Berhe Law Firm, APC is structured around the same core discipline: lock down perishable proof early, analyze statutory and policy architecture honestly, and prepare accepted cases for serious litigation.",
+        plate="hero-chamber",
+        ambient_video=True,
+        hero_modifier="hero--practice-hub hero--case-art",
+    )}
+    <section class="section">
+      <div class="section-inner">
+        <span class="eyebrow">Core Practice Lanes</span>
+        <h2>Select the California matter that matches your situation.</h2>
+        <p class="section-intro">If your facts cross multiple categories, such as a commercial delivery crash involving a public roadway or a workplace injury followed by retaliation, describe the event plainly during your <a href="/free-case-review/">free case review</a>.</p>
+        <div class="editorial-list" data-reveal-group>
+          {"".join(items)}
+        </div>
+        {cta_band(
+            "Also screening commercial vehicle crashes and California living trusts.",
+            "Explore our dedicated commercial truck, fleet, and rideshare crash resource or request our California Living Trust Starter Guide.",
+            primary_label="Commercial Truck & Rideshare Page",
+            primary_href="/landing/truck-fleet-rideshare-accident-california/",
+        )}
+      </div>
+    </section>"""
+
+    return page_shell(
+        route="/practice-areas/",
+        title=f"California Litigation & Injury Practice Areas | {FIRM_NAME}",
+        description="Explore California personal injury, catastrophic trauma, workplace retaliation, civil rights, insurance bad faith, lemon law, and civil litigation representation.",
+        body=body,
+        css_href=css_href,
+        js_href=js_href,
+        crumbs=crumbs,
+        active_nav="practices",
+    )
+
+
+def build_practice_page(p: dict, css_href: str, js_href: str) -> str:
     route = f'/practice-areas/{p["slug"]}/'
-    evaluation_items = editorial([(item, "The weight of this factor depends on the complete facts, available law, and recoverable proof.", None) for item in p["evaluation"]])
-    resource_href = p["resource"]
-    matter_slug = p["slug"]
-    stakes = "".join(f'<li data-reveal>{esc(item)}</li>' for item in p["stakes"])
-    body = f'<main id="main">{breadcrumbs([("Practice areas","/practice-areas/"),(p["name"],route)])}{hero(p["h1"],p["lead"],p["name"]) }{proof_band()}'
-    body += f'<section class="section"><div class="section-inner split"><div data-reveal><span class="eyebrow">What is at stake</span><h2>Why this cannot sit on a shelf.</h2><p class="section-intro">{esc(p["card"])}</p></div><div><ul class="stakes-list" data-reveal-group>{stakes}</ul>{cta_band("If a date may already be running, call.", f"A public form does not stop a deadline and does not create an attorney-client relationship. If timing may matter, call {PHONE_DISPLAY} and keep pursuing your own options promptly.", secondary_label="Send a short summary", secondary_href=f"/free-case-review/?matter={matter_slug}#general-review")}</div></div></section>'
-    body += f'<section class="section paper"><div class="section-inner split"><div data-reveal><span class="eyebrow">When this may fit</span><h2>Start with a fact pattern, not a conclusion.</h2><p class="section-intro">A page cannot decide whether a claim exists. These are the kinds of facts that help the firm decide whether a closer review is appropriate.</p></div><div>{editorial([(item,"",None) for item in p["fit"]])}</div></div></section>'
-    body += f'<section class="section"><div class="section-inner"><span class="eyebrow">Evidence to preserve</span><h2>Keep the records that make the chronology testable.</h2>{editorial([(item,"Preserve the original, note where it came from, and keep a simple date index. Do not send sensitive records through a public form.",None) for item in p["evidence"]])}</div></section>'
-    body += f'<section class="section paper"><div class="section-inner split"><div data-reveal><span class="eyebrow">Evaluation</span><h2>How the first review tests the matter.</h2></div><div>{evaluation_items}<p class="notice">Deadlines vary by claim, party, forum, and facts. This page does not calculate a filing or notice deadline. If timing may matter, call promptly.</p><a class="button button-secondary" href="{resource_href}">Open the related preparation guide</a></div></div></section>'
-    faq_heading = f'{p["name"]} questions.'
-    body += f'<section class="section"><div class="section-inner split">{expect_block(PRACTICE_EXPECT)}<div>{faq_block(p["faqs"], heading=faq_heading, eyebrow="Frequently asked")}{related_block(p["related"])}</div></div></section>'
-    body += f'<section class="section deep"><div class="section-inner" data-reveal><span class="eyebrow">First review</span><h2>Send a short chronology and the parties involved.</h2><p class="section-intro">The firm may accept, refer, co-counsel, or decline a matter after conflicts and fit review. Contact alone is not representation.</p><div class="actions"><a class="button button-primary" href="/free-case-review/?matter={matter_slug}#general-review">Request case review</a><a class="button button-secondary" href="{PHONE_HREF}">Call {PHONE_DISPLAY}</a></div></div></section></main>'
-    return document(route, p["title"], p["description"], body, kind="LegalService")
+    crumbs = [("Home", "/"), ("Practice Areas", "/practice-areas/"), (p["title"], None)]
+    intake_href = f'/free-case-review/?matter={p["slug"]}#general-review'
 
-
-def practice_hub():
-    items = [(p["name"], p["card"], f'/practice-areas/{p["slug"]}/') for p in PRACTICES]
-    hub_faqs = [
-        ("My situation covers more than one of these categories. Which page do I use?", "Use the one closest to the harm, or call and describe it plainly. Matters frequently involve more than one lane, and sorting the category is part of the review rather than something you need to solve first."),
-        ("Does the firm handle every kind of California case?", "No. The practice is limited to the areas listed here, and matters are accepted selectively. Possible next steps include referral or decline, but contact alone is not acceptance and no response time is promised."),
-        ("What makes a matter more likely to fit?", "Specific conduct, documented harm, identifiable parties, evidence that still exists, and a realistic recovery source. What is missing matters as much as what is present."),
-    ]
-    body = '<main id="main">' + breadcrumbs([("Practice areas","/practice-areas/")]) + hero("Find the right review path for a serious California civil matter.", "Different problems require different proof. Most first reviews start with four questions: timing, responsibility, harm, and a realistic recovery source.", "Practice areas", "fit", marker="practice-hub") + proof_band()
-    body += f'<section class="section"><div class="section-inner"><div class="home-section-heading" data-reveal><div><span class="eyebrow">Client problem index</span><h2>Choose the page closest to your facts.</h2></div><p>Each page sets out what is at stake, the evidence that helps evaluate it, how the first review tests the matter, and the questions people ask most in that lane.</p></div>{editorial(items)}</div></section>'
-    body += '<section class="section paper"><div class="section-inner split"><div data-reveal><h2>May fit.</h2><p>Specific conduct, documented harm, identifiable parties, usable evidence, and a viable recovery path support closer review.</p><p>Two paths sit outside this index. Commercial-vehicle collisions follow a separate evidence route because carriers, platforms, and telematics records are involved, and living trust planning is a distinct estate-planning service rather than a case review.</p><ul class="stakes-list" data-reveal-group><li data-reveal><a href="/landing/truck-fleet-rideshare-accident-california/">Truck, fleet, delivery, and rideshare collisions</a></li><li data-reveal><a href="/living-trust/">California living trust planning</a></li><li data-reveal><a href="/referrals-co-counsel/">Attorney referrals and co-counsel</a></li></ul></div><div data-reveal><h2>May not fit.</h2><p>Minor or undocumented harm, no identifiable responsible party, no practical recovery source, or a mismatch with the firm may lead to referral or decline.</p><p class="notice">Act promptly when a deadline, government entity, disappearing evidence, release, claim notice, or pending agency process may be involved.</p></div></div></section>'
-    body += f'<section class="section"><div class="section-inner split">{expect_block(PRACTICE_EXPECT)}<div>{faq_block(hub_faqs, heading="Choosing a practice area.", eyebrow="Frequently asked")}{related_block([("What to prepare before a case review", "/resources/prepare-for-case-review/"), ("Deadlines and early case review", "/resources/deadlines-and-early-review/"), ("How the case review process works", "/case-review-process/")])}</div></div></section>'
-    body += f'<section class="section deep"><div class="section-inner">{cta_band("Not sure where your matter belongs?", f"Describe what happened in your own words. Call {PHONE_DISPLAY} or send a short, conflict-safe summary, and the category gets sorted during the review.", tone="deep")}</div></section></main>'
-    return document("/practice-areas/", f"California Civil Practice Areas | {FIRM_NAME}", f"{FIRM_NAME} reviews California civil matters: injury, wrongful death, employment, civil rights, consumer, insurance, and litigation. Call 909-609-6685.", body, kind="CollectionPage")
-
-
-def attorney():
-    body = '<main id="main">' + breadcrumbs([("Tam Berhe","/attorney-tam-berhe/")]) + hero("Tamerat S. Berhe", f"Tam Berhe is a California attorney and founder of {FIRM_NAME}. He reviews selected serious civil matters for fit, conflicts, deadlines, proof, and the next practical step.", "Attorney profile") + proof_band()
-    body += f'''<section class="section"><div class="section-inner split"><div class="portrait"><img src="/images/tam-berhe.jpg" alt="Tam Berhe, California attorney" width="200" height="200" decoding="async"></div><div><span class="eyebrow">Profile</span><h2>Attorney-led review with a deliberately narrow first step.</h2><p>The first screen is built for practical decisions: preserve what matters, identify urgency, assess conflicts and fit, and decide whether the path is representation, co-counsel, referral, or decline.</p><dl><dt>Full name</dt><dd>Tamerat S. Berhe (Tam Berhe)</dd><dt>Admission</dt><dd>State Bar of California</dd><dt>Bar number</dt><dd>298992</dd><dt>Public firm identity</dt><dd>{FIRM_NAME}</dd></dl><p class="notice">Visiting, calling, or submitting information does not create an attorney-client relationship. Representation begins only after conflicts review and a signed written agreement.</p></div></div></section>'''
-    body += f'<section class="section paper"><div class="section-inner"><span class="eyebrow">Matter selection</span><h2>What the attorney screen looks for.</h2>{editorial([("Conflicts and parties","Identify adverse parties and relevant relationships before a detailed review.",None),("Deadlines and urgency","Flag any known hearing, notice, claim, filing, preservation, or response date.",None),("Evidence and documents","Organize basic facts and a chronology first; hold privileged or highly sensitive material.",None),("Practice fit","Selected matters may be accepted, referred, co-counseled, or declined case by case.",None),("Written scope","Fees, costs, responsibility, and scope are governed by a written agreement if accepted.",None)])}</div></section></main>'
-    return document("/attorney-tam-berhe/", f"Tam Berhe, California Attorney | {FIRM_NAME}", f"Tam Berhe, California attorney and founder of {FIRM_NAME}, reviews serious injury, employment, civil rights, consumer, and complex civil matters.", body, kind="ProfilePage")
-
-
-def process_page():
-    steps = [("Deadline and conflicts screen","The firm first identifies parties, adverse relationships, known dates, and whether urgent independent action may be needed."),("Fit, evidence, and damages review","The attorney screen considers responsibility, available proof, documented harm, and a practical recovery source."),("Focused information request","If a closer look is appropriate, the firm may request specific records through an approved channel. Do not send a full file through the public form."),("Clear next-step decision","The matter may proceed to an engagement discussion, referral, co-counsel review, a request for more information, or decline. No response-time or acceptance promise is made.")]
-    body = '<main id="main">' + breadcrumbs([("Case review process","/case-review-process/")]) + hero("A clear path from first facts to the next move.", "The review is designed to surface urgency, conflicts, evidence, damages, and fit before anyone treats contact as representation.", "Case review process", "case") + proof_band()
-    body += '<section class="section"><div class="section-inner split"><div><span class="eyebrow">Four stages</span><h2>Four questions that organize the review.</h2><p class="section-intro">The order and next-step details depend on the matter. The firm does not promise a response time or outcome.</p></div><ol class="steps">' + ''.join(f'<li><div><h3>{esc(t)}</h3><p>{esc(d)}</p></div></li>' for t,d in steps) + '</ol></div></section>'
-    body += f'<section class="section deep"><div class="section-inner"><h2>If a deadline may be close, do not wait on a form.</h2><p class="section-intro">Call {PHONE_DISPLAY} and consider contacting another qualified attorney promptly. A submission is not representation and does not stop a deadline.</p><div class="actions"><a class="button button-primary" href="/resources/prepare-for-case-review/">Prepare the first facts</a><a class="button button-secondary" href="{PHONE_HREF}">Call now</a></div></div></section></main>'
-    return document("/case-review-process/", f"How Our California Case Review Works | {FIRM_NAME}", f"What happens after you contact {FIRM_NAME}: conflict-safe intake, deadline and evidence screen, fit review, and a clear written next step.", body)
-
-
-def free_review():
-    extra = '''<div class="field-grid"><div class="field"><label for="general-matter">Matter type</label><select id="general-matter" name="caseType" required aria-required="true"><option value="">Choose one</option><option>Personal injury or wrongful death</option><option>Employment or workplace</option><option>Civil rights or government accountability</option><option>Consumer protection or Lemon Law</option><option>Insurance bad faith</option><option>Catastrophic injury</option><option>Select civil litigation</option><option>Commercial vehicle accident</option><option>Other</option></select></div><div class="field"><label for="general-contact">Preferred contact</label><select id="general-contact" name="preferred_contact"><option>Phone</option><option>Email</option><option>Either</option></select></div></div><div class="field-grid"><div class="field"><label for="general-county">California county</label><input type="text" id="general-county" name="county" autocomplete="address-level2" autocapitalize="words"></div><div class="field"><label for="general-deadline">Known deadline or urgent date</label><input type="text" id="general-deadline" name="knownDeadline" placeholder="If known"></div></div>'''
-    body = '<main id="main">' + breadcrumbs([("Free case review","/free-case-review/")]) + hero("Get the right case screen before proof goes cold.", "Send the parties, key dates, what happened, the documented harm, and any known deadline. Keep the first message short and conflict-safe.", "Canonical intake", "case", "Go to the review form", "/free-case-review/#general-review") + proof_band()
-    body += f'<section class="section"><div class="section-inner intake-wrap"><div><span class="eyebrow">Before you submit</span><h2>The essentials are enough to begin.</h2>{editorial([("Timing","Include the event date and every known notice, hearing, agency, claim, or filing date.",None),("Parties","Name the people, employers, agencies, insurers, companies, or other organizations involved.",None),("Proof","Describe the strongest documents, witnesses, medical records, communications, or video without uploading sensitive material.",None),("Harm and recovery","Summarize the injury, loss, employment impact, business loss, or other damages and any known insurance or recovery source.",None)])}</div>{intake_form("general-review", extra=extra, source_route="/free-case-review/")}</div></section></main>'
-    return document("/free-case-review/", f"Free California Case Review | {FIRM_NAME}", "Free, attorney-led case review for serious California injury, employment, civil rights, consumer, and select civil litigation matters. Call 909-609-6685.", body)
-
-
-GUIDE_NOTICE = (
-    "General information only. This guide is not legal advice, does not calculate a deadline, "
-    "and does not create an attorney-client relationship. Representation begins only after "
-    "conflicts review and a signed written agreement."
-)
-
-
-def resource(guide):
-    route = f'/resources/{guide["slug"]}/'
-    toc = "".join(
-        f'<li><a href="#{esc(anchor)}">{esc(heading)}</a></li>' for anchor, heading, _, _ in guide["sections"]
-    ) + '<li><a href="#preserve">What to preserve now</a></li><li><a href="#faq-panel">Common questions</a></li>'
-    intro = "".join(f'<p>{esc(paragraph)}</p>' for paragraph in guide["intro"])
-    content = "".join(
-        f'<section class="guide-section" id="{esc(anchor)}" data-reveal><h2>{esc(heading)}</h2><p>{esc(lead)}</p><ul class="checklist-items">'
-        + "".join(f'<li>{esc(item)}</li>' for item in items)
-        + '</ul></section>'
-        for anchor, heading, lead, items in guide["sections"]
+    stakes_lis = "".join(
+        f"<li><strong>{e(head)}</strong>{detail}</li>" for head, detail in p["stakes"]
     )
-    preserve = checklist(guide["preserve"], "Preserve these before anything else",
-                         "Keep originals intact, work from copies, and do not send sensitive records through a public form.")
-    aside = (f'<aside class="guide-aside"><nav class="guide-toc" aria-label="On this page"><h2>On this page</h2><ol>{toc}</ol></nav>'
-             f'<div class="guide-aside-cta"><p><strong>Timing may matter.</strong> A guide cannot calculate your deadline. If a date may be close, call.</p>'
-             f'<a class="button button-call" href="{PHONE_HREF}"><span>Call now</span><strong>{PHONE_DISPLAY}</strong></a>'
-             f'<a class="button button-secondary" href="/free-case-review/">Free case review</a></div></aside>')
-    body = f'<main id="main">{breadcrumbs([("Resources", "/resources/"), (guide["name"], route)])}'
-    body += hero(guide["h1"], guide["lead"], "Client resource", "case", "Request a free case review")
-    body += (f'<section class="section"><div class="section-inner guide-layout">{aside}'
-             f'<article class="prose guide-body"><p class="eyebrow">{REVIEW_LABEL} · {FIRM_NAME}</p>'
-             f'<p class="notice">{esc(GUIDE_NOTICE)}</p>{intro}{content}'
-             f'<section class="guide-section" id="preserve" data-reveal>{preserve}</section></article></div></section>')
-    body += (f'<section class="section paper"><div class="section-inner split">{expect_block(guide["expect"])}'
-             f'<div>{faq_block(guide["faqs"], heading="Common questions about this guide.", eyebrow="Frequently asked")}'
-             f'{related_block(guide["related"])}</div></div></section>')
-    body += (f'<section class="section deep"><div class="section-inner" data-reveal><span class="eyebrow">Next step</span>'
-             f'<h2>Keep the first message short and conflict-safe.</h2>'
-             f'<p class="section-intro">Use a date list, a party list, a concise event summary, and a description of the records you have. '
-             f'Do not send privileged, highly sensitive, or urgent information through a public form. If time may matter, call {PHONE_DISPLAY} instead.</p>'
-             f'<div class="actions"><a class="button button-primary" href="/free-case-review/">Request a free case review</a>'
-             f'<a class="button button-secondary" href="/practice-areas/">Find your practice area</a></div></div></section></main>')
-    return document(route, guide["title"], guide["description"], body, kind="Article")
-
-
-def resources_hub():
-    items = [(guide["name"], guide["summary"], f'/resources/{guide["slug"]}/') for guide in RESOURCE_GUIDES]
-    hub_faqs = [
-        ("Are these guides legal advice?", "No. They are general information about organizing facts, preserving records, and understanding common requests. They do not calculate a deadline, evaluate a claim, or create an attorney-client relationship."),
-        ("Can I use these guides if another firm represents me?", "Yes. Nothing here is firm-specific. If you are already represented, raise anything time-sensitive with your own counsel rather than acting on a public checklist."),
-        ("What if my situation is not covered here?", "Start with the guide on preparing for a case review, then call and describe what happened. The practice area index lists the kinds of matters the firm reviews."),
-    ]
-    starts = [
-        ("It just happened.", "Document the scene, the injuries, and the vehicles before anything changes.", "/resources/after-a-collision-first-steps/", "First steps after a crash"),
-        ("An insurer is calling.", "Know what a recorded statement, a medical authorization, and a release actually do.", "/resources/insurance-claim-communication/", "Before you talk to an adjuster"),
-        ("Work is going wrong.", "Build the record while you still have access to the accounts that hold it.", "/resources/workplace-documentation/", "Document a workplace problem"),
-        ("A date may be running.", "Learn which categories of timing tend to apply, and why waiting costs proof.", "/resources/deadlines-and-early-review/", "Deadlines and early review"),
-    ]
-    start_items = "".join(
-        f'<li data-reveal><strong>{esc(label)}</strong> {esc(text)} <a href="{href}">{esc(link_label)}</a></li>'
-        for label, text, href, link_label in starts
+    fit_lis = "".join(f"<li>{e(item)}</li>" for item in p["fit"])
+    ev_lis = "".join(f"<li>{e(item)}</li>" for item in p["evidence"])
+    eval_lis = "".join(
+        f"<li><strong>Evaluation Factor 0{idx}</strong><p>{e(item)}</p></li>"
+        for idx, item in enumerate(p["evaluate"], 1)
     )
-    body = '<main id="main">' + breadcrumbs([("Resources", "/resources/")])
-    body += hero("Prepare the facts that make a case review stronger.", "Short, organized information helps an attorney identify timing, responsibility, proof, harm, and a practical recovery path.", "Client resource library", "case")
-    body += (f'<section class="section"><div class="section-inner"><div class="home-section-heading" data-reveal>'
-             f'<div><span class="eyebrow">{REVIEW_LABEL}</span><h2>Resource library</h2></div>'
-             f'<p>Six practical guides for the moments that decide a case: the first days after a crash, the adjuster call, '
-             f'the workplace paper trail, commercial-vehicle evidence, deadline questions, and the case review itself.</p></div>'
-             f'{editorial(items)}<p class="notice">These guides provide general information, not individualized legal advice or a '
-             f'limitation calculation. Contact does not create an attorney-client relationship. Representation begins only after '
-             f'conflicts review and a signed written agreement.</p></div></section>')
-    body += (f'<section class="section paper"><div class="section-inner split"><div data-reveal><span class="eyebrow">Where to start</span>'
-             f'<h2>Pick the guide that matches the moment you are in.</h2>'
-             f'<p class="section-intro">Most people arrive in one of four situations, and each one has a different first move.</p></div>'
-             f'<div><ul class="stakes-list" data-reveal-group>{start_items}</ul></div></div></section>')
-    body += (f'<section class="section"><div class="section-inner split">{expect_block(PRACTICE_EXPECT)}'
-             f'<div>{faq_block(hub_faqs, heading="About these guides.", eyebrow="Frequently asked")}'
-             f'{related_block([("Practice areas", "/practice-areas/"), ("How the case review process works", "/case-review-process/"), ("Free case review", "/free-case-review/")])}</div></div></section>')
-    body += (f'<section class="section deep"><div class="section-inner">'
-             f'{cta_band("Reading is not the same as review.", f"A guide cannot tell you what your deadline is or whether you have a claim. Call {PHONE_DISPLAY} or send a short summary and have the facts reviewed by an attorney.", tone="deep")}'
-             f'</div></section></main>')
-    return document("/resources/", f"California Case Review Resource Guides | {FIRM_NAME}", f"Free guides from {FIRM_NAME} on California case review preparation, crash first steps, adjuster calls, workplace records, and deadline-aware early review.", body, kind="CollectionPage")
+
+    body = f"""    {inner_hero(
+        eyebrow=p["eyebrow"],
+        title=p["title"],
+        lead=p["lead"],
+        primary_label="Screen this matter online",
+        primary_href=intake_href,
+        plate=p["plate"],
+    )}
+    <section class="section">
+      <div class="section-inner split">
+        <div>
+          <span class="eyebrow">Why Early Action Matters</span>
+          <h2>What is at stake in the opening weeks of a {e(p["title"].lower())} claim.</h2>
+          <p class="section-intro">Institutional defendants, insurers, and public agencies rely on claimants waiting until key records vanish or procedural windows narrow. Early screening by {FIRM_NAME} establishes what physical, digital, medical, and contractual records must be preserved before the opposing side frames the dispute.</p>
+          <ul class="stakes-list" data-reveal>
+            {stakes_lis}
+          </ul>
+          <div class="checklist" data-reveal>
+            <h3>Matters we regularly screen in this lane</h3>
+            <ul class="checklist-items">{fit_lis}</ul>
+          </div>
+          {cta_band(
+              "Have an active deadline, summons, or adjuster pressing for a response?",
+              "Do not guess at statutory notice windows or sign broad release language before independent legal screening. Call 909-609-6685 or send a conflict-safe summary now.",
+              primary_label="Start Free Case Review",
+              primary_href=intake_href,
+          )}
+        </div>
+        <aside class="expect-block">
+          <div class="reference-panel" data-reveal>
+            <span class="eyebrow">Preservation Checklist</span>
+            <h3>Records that build immediate leverage</h3>
+            <ul class="checklist-items">{ev_lis}</ul>
+            <p class="checklist-note">Do not delay calling if you only have partial records. Early screening focuses first on what could be lost.</p>
+          </div>
+          <div class="reference-panel" data-reveal>
+            <span class="eyebrow">How Counsel Evaluates Fit</span>
+            <h3>Four questions we test during review</h3>
+            <ol class="expect-list">{eval_lis}</ol>
+          </div>
+          {related_links_block("Related California Guides", p["related"])}
+        </aside>
+      </div>
+    </section>
+    <section class="section paper">
+      <div class="section-inner">
+        {faq_block(f"Common questions on {p['title'].lower()}", "General California legal context to help you prepare for an initial case review. Nothing below calculates a personal deadline or forms an attorney-client relationship.", p["faqs"])}
+      </div>
+    </section>"""
+
+    return page_shell(
+        route=route,
+        title=p["meta_title"],
+        description=p["meta_description"],
+        body=body,
+        css_href=css_href,
+        js_href=js_href,
+        crumbs=crumbs,
+        faqs=p["faqs"],
+        service_name=p["title"],
+        active_nav="practices",
+    )
 
 
-def truck_page():
-    extra='''<div class="field-grid"><div class="field"><label for="truck-contact">Preferred contact</label><select id="truck-contact" name="preferred_contact"><option>Phone</option><option>Email</option><option>Either</option></select></div><div class="field"><label for="truck-county">California county</label><input type="text" id="truck-county" name="county" autocomplete="address-level2" autocapitalize="words"></div></div>'''
-    categories=[("Driver","Identity, license, employer or platform, statements, hours, and phone or app activity."),("Carrier or platform","Dispatch, trip, hiring, training, supervision, insurance, and electronic records."),("Vehicle owner","Ownership, permission, leasing, registration, and coverage."),("Maintenance","Inspection, repair, tire, brake, service, and defect records."),("Electronic data","Logs, telematics, app data, event recorder, GPS, dash camera, and nearby video."),("Scene and treatment","Reports, witnesses, photos, damaged vehicles, medical timeline, and work impact.")]
-    body='<main id="main">'+breadcrumbs([("Practice areas","/practice-areas/"),("Commercial vehicle accidents","/landing/truck-fleet-rideshare-accident-california/")])+hero("Truck, fleet, delivery, or rideshare crash? Preserve evidence before it disappears.","Commercial-vehicle matters can involve several responsible parties and records that are routinely overwritten or dispersed.","Evidence-preservation review","fit")+proof_band()
-    body+=f'<section class="section"><div class="section-inner"><span class="eyebrow">Evidence map</span><h2>Look beyond the driver and the visible vehicle.</h2>{editorial([(a,b,None) for a,b in categories])}<a class="button button-secondary" href="/resources/commercial-vehicle-evidence-checklist/">Open the commercial vehicle checklist</a></div></section>'
-    body+=f'<section class="section deep"><div class="section-inner intake-wrap"><div><h2>Send a short crash chronology.</h2><p class="section-intro">Include vehicle or platform type, date, location, parties, report details, treatment, communications, and any known preservation concern. Deadlines and evidence-retention periods vary.</p></div>{intake_form("truck-review","Commercial vehicle accident","commercial-vehicle",extra=extra,source_route="/landing/truck-fleet-rideshare-accident-california/")}</div></section></main>'
-    return document("/landing/truck-fleet-rideshare-accident-california/",f"Truck, Fleet, Rideshare Accident Review | {FIRM_NAME}","Free California case review for serious truck, fleet, delivery, company-vehicle, Uber, and Lyft accident injury matters. Call 909-609-6685.",body,kind="LegalService")
+def build_attorney_page(css_href: str, js_href: str) -> str:
+    route = "/attorney-tam-berhe/"
+    crumbs = [("Home", "/"), ("Attorney Tamerat S. Berhe", None)]
+    body = f"""    {inner_hero(
+        eyebrow="Founder & Principal Attorney",
+        title="Tamerat S. Berhe",
+        lead="California civil litigation and personal-injury counsel committed to disciplined fact investigation, candid client guidance, and trial-ready advocacy against institutional adversaries.",
+        plate="hero-chamber",
+    )}
+    <section class="section">
+      <div class="section-inner split">
+        <div class="prose" data-reveal>
+          <span class="eyebrow">Counsel Philosophy</span>
+          <h2>Preparation that earns respect across the litigation table.</h2>
+          <p>Tamerat S. Berhe ("Tam Berhe") founded {FIRM_NAME} on a straightforward conviction: individuals and families confronting insurance carriers, corporate employers, fleet operators, or public agencies deserve the same caliber of analytical rigor and file discipline that large institutions buy by the hour.</p>
+          <p>Too many injured or wronged Californians experience one of two extremes when searching for counsel: high-volume advertising operations where clients rarely speak with an attorney, or cautious firms unwilling to explain honestly how liability, damages, and procedural defenses actually work. At {FIRM_NAME}, screening and case architecture start with clear facts, preserved objective proof, and candid legal analysis.</p>
+          <h2>How we select and build California cases</h2>
+          <p>Every accepted matter is organized around verifiable chronology, admissible physical and electronic evidence, and realistic economic modeling. Whether evaluating a commercial highway collision, a workplace retaliation termination, an unreasonable insurance denial, or a family living trust, our office focuses on clarity over noise.</p>
+          <p>When a prospective claim fits our practice and calendar, representation terms are set out transparently in a signed written agreement. When another specialist or forum makes better sense for your situation, we aim to tell you directly so you never lose precious time.</p>
+          {cta_band(
+              "Speak with our office or request a conflict-safe review.",
+              "Call 909-609-6685 or share a concise summary of your California matter online.",
+          )}
+        </div>
+        <aside>
+          <div class="portrait" data-reveal>
+            <img src="/images/tam-berhe.jpg" alt="Attorney Tamerat S. Berhe" width="200" height="200" decoding="async">
+          </div>
+          <div class="reference-panel" data-reveal>
+            <span class="eyebrow">Bar Admission &amp; Office</span>
+            <h3>Verified California Credentials</h3>
+            <ul class="checklist-items">
+              <li><strong>Attorney:</strong> Tamerat S. Berhe</li>
+              <li><strong>Jurisdiction:</strong> State Bar of California #298992</li>
+              <li><strong>Firm:</strong> {FIRM_NAME}</li>
+              <li><strong>Principal Office:</strong> {FIRM_ADDRESS_TEXT}</li>
+              <li><strong>Direct Phone:</strong> <a href="{PHONE_HREF}">{PHONE_DISPLAY}</a></li>
+            </ul>
+          </div>
+          {related_links_block(
+              "Explore Next",
+              [
+                  ("Our 5-stage case evaluation process", "/case-review-process/"),
+                  ("All California practice areas", "/practice-areas/"),
+                  ("Attorney referrals and co-counsel", "/referrals-co-counsel/"),
+                  ("Start your free case review", "/free-case-review/"),
+              ],
+          )}
+        </aside>
+      </div>
+    </section>"""
+
+    return page_shell(
+        route=route,
+        title=f"Attorney Tamerat S. Berhe | Trial Counsel | {FIRM_NAME}",
+        description="Meet Attorney Tamerat S. Berhe (California State Bar #298992), founder of The Berhe Law Firm, APC in Ontario, California, handling injury and civil litigation statewide.",
+        body=body,
+        css_href=css_href,
+        js_href=js_href,
+        crumbs=crumbs,
+        active_nav="attorney",
+    )
 
 
-def living_trust():
-    extra='''<div class="field-grid"><div class="field"><label for="trust-county">California county</label><input type="text" id="trust-county" name="county" autocomplete="address-level2" autocapitalize="words"></div><div class="field"><label for="trust-property">California real property</label><select id="trust-property" name="real_property"><option>Yes</option><option>No</option><option>Not sure</option></select></div></div><div class="field"><label for="trust-timeline">Planning timeline</label><select id="trust-timeline" name="timeline"><option>Exploring</option><option>Ready to begin</option><option>Existing plan needs review</option></select></div>'''
-    body='<main id="main">'+breadcrumbs([("Living trust planning","/living-trust/")])+hero("Protect the plan before life gets complicated.","Attorney-led California living trust planning begins with family, property, decision-maker, and transfer goals, not a one-size-fits-all document.","Estate planning service","fit","Request the Starter Guide","#trust-request")
-    body+=f'<section class="section"><div class="section-inner"><span class="eyebrow">Planning scope</span><h2>A trust is part of an organized transfer plan.</h2>{editorial([("Trust agreement","A revocable living trust can organize ownership and instructions, subject to the approved scope of engagement.",None),("Supporting documents","A planning package may involve related incapacity and transfer documents based on the attorney-approved scope.",None),("Funding work","A signed trust must be coordinated with asset ownership. A funding checklist is guidance, not proof every asset was transferred.",None),("Planning process","Guide request, conflict-safe screen, intake, drafting, review, signing, and funding steps are addressed in sequence.",None)])}<p class="notice">This is a distinct estate-planning service, not a contingency case review. Fees and scope are provided only through an approved written agreement. No public fee amount is stated here.</p></div></section>'
-    body+=f'<section class="section paper" id="trust-request"><div class="section-inner intake-wrap"><div><span class="eyebrow">Starter Guide</span><h2>Request the Living Trust Starter Guide.</h2><p class="section-intro">The request starts a conflict-safe planning screen and asks the firm to provide its introductory planning guide. It does not create representation or guarantee that a planning engagement will be offered.</p></div>{intake_form("trust-guide","Living trust planning","living-trust", "Living Trust Starter Guide request",extra,"/living-trust/")}</div></section></main>'
-    return document("/living-trust/",f"California Living Trust Planning | {FIRM_NAME}",f"Attorney-led California living trust planning. Request the Living Trust Starter Guide and a conflict-safe estate planning screen from {FIRM_NAME}.",body,kind="LegalService")
+def build_process_page(css_href: str, js_href: str) -> str:
+    route = "/case-review-process/"
+    crumbs = [("Home", "/"), ("Case Review Process", None)]
+    steps_html = "".join(
+        f"""<li class="case-step" data-timeline-step data-step="{idx}">
+  <span class="case-step-dot" aria-hidden="true"></span>
+  <span class="case-step-index">{e(stage_lbl)}</span>
+  <h3>{e(heading)}</h3>
+  <p>{e(desc)}</p>
+  <p class="case-step-bring">{e(bring)}</p>
+</li>"""
+        for idx, (stage_lbl, heading, desc, bring) in enumerate(CASE_EVALUATION_STEPS, 1)
+    )
+    process_faqs = [
+        (
+            "Why do you check conflicts before asking for detailed documents?",
+            "California ethical rules protect both current clients and prospective callers. Confirming full legal names of every opposing person, business, insurer, or agency first ensures we have no conflict of interest before reviewing sensitive records.",
+        ),
+        (
+            "What happens if The Berhe Law Firm, APC declines my request?",
+            "Declining a matter reflects our current caseload, subject-matter focus, or procedural timing, not necessarily whether another lawyer might view the claim differently. Because legal deadlines keep running, you should promptly consult other California counsel if we decline.",
+        ),
+        (
+            "When does an attorney-client relationship actually begin?",
+            "Only when conflict screening is complete, our firm offers representation, and both you and The Berhe Law Firm, APC sign a written representation agreement defining the scope of work.",
+        ),
+    ]
+    body = f"""    {inner_hero(
+        eyebrow="Transparent Evaluation Protocol",
+        title="How we evaluate a potential California case from first call to written decision.",
+        lead="No mystery intake scripts and no false promises. See the exact five-stage framework we use to test urgency, perishable proof, liability, and economic fit.",
+        plate="plate-policy-bad-faith",
+        ambient_video=True,
+    )}
+    <section class="section case-review-timeline" data-timeline>
+      <div class="section-inner split">
+        <div>
+          <span class="eyebrow">Step-by-Step Sequence</span>
+          <h2>Five disciplined stages that protect your time and your record.</h2>
+          <div class="case-track">
+            <div class="case-track-rail" aria-hidden="true"><span class="case-track-fill"></span></div>
+            <ol class="case-steps">{steps_html}</ol>
+          </div>
+        </div>
+        <aside>
+          <div class="reference-panel" data-reveal>
+            <span class="eyebrow">Before You Submit</span>
+            <h3>Three rules that keep screening clean</h3>
+            <ul class="checklist-items">
+              <li>Share dates, California county or city, and full party names first</li>
+              <li>Flag any court summons, public-entity involvement, or written deadline immediately</li>
+              <li>Hold privileged memos or confidential employer files until requested</li>
+            </ul>
+          </div>
+          {related_links_block(
+              "Helpful Preparation Guides",
+              [
+                  ("How to prepare for a California case review", "/resources/prepare-for-case-review/"),
+                  ("California legal deadlines & early review", "/resources/deadlines-and-early-review/"),
+                  ("Start your free case review now", "/free-case-review/"),
+              ],
+          )}
+        </aside>
+      </div>
+    </section>
+    <section class="section paper">
+      <div class="section-inner">
+        {faq_block("Questions about our screening process", "Plain boundaries so you always know where your inquiry stands.", process_faqs)}
+      </div>
+    </section>"""
+
+    return page_shell(
+        route=route,
+        title=f"5-Stage California Legal Case Review Process | {FIRM_NAME}",
+        description="See how The Berhe Law Firm, APC screens California injury, workplace, civil-rights, and insurance claims across conflict checks, evidence holds, and written agreements.",
+        body=body,
+        css_href=css_href,
+        js_href=js_href,
+        crumbs=crumbs,
+        faqs=process_faqs,
+        active_nav="process",
+    )
 
 
-def referrals():
-    extra='''<div class="field-grid"><div class="field"><label for="referral-jurisdiction">Jurisdiction</label><input type="text" id="referral-jurisdiction" name="jurisdiction" autocapitalize="words" required aria-required="true"></div><div class="field"><label for="referral-stage">Matter stage</label><input type="text" id="referral-stage" name="matter_stage"></div></div><div class="field"><label for="referral-parties">Parties for conflicts</label><textarea id="referral-parties" name="conflict_parties" autocapitalize="sentences" required aria-required="true"></textarea></div><div class="field"><label for="referral-role">Potential role</label><select id="referral-role" name="potential_role"><option>Referral</option><option>Co-counsel</option><option>Local counsel</option><option>Other attorney inquiry</option></select></div>'''
-    body='<main id="main">'+breadcrumbs([("Referrals and co-counsel","/referrals-co-counsel/")])+hero("California co-counsel and referral inquiries for serious civil matters.","The firm reviews jurisdiction, matter profile, posture, deadlines, parties, available records, proposed role, and client-protection requirements before any arrangement is discussed.","Attorney-to-attorney","fit","Send an attorney inquiry","#attorney-inquiry")
-    body+=f'<section class="section"><div class="section-inner"><h2>Conflict-safe routing comes first.</h2>{editorial([("Matter profile and posture","Provide the general category, jurisdiction, court or agency posture, and urgent dates without privileged strategy.",None),("Parties for conflicts","Identify known clients, adverse parties, insurers, employers, agencies, platforms, or companies.",None),("Records held back","Describe available records, but do not send privileged, highly sensitive, or client-confidential materials until an approved process exists.",None),("Role and written terms","Any referral, co-counsel, local-counsel, fee, cost, or responsibility allocation is case-specific and documented as required.",None),("Client protection","Disclosure and consent requirements are addressed where applicable before an arrangement proceeds.",None)])}</div></section>'
-    body+=f'<section class="section deep" id="attorney-inquiry"><div class="section-inner intake-wrap"><div><h2>Dedicated attorney inquiry.</h2><p class="section-intro">Not every matter is accepted, referred, or co-counseled. Conflicts, fit, deadlines, economics, and professional-conduct requirements control the next step.</p></div>{intake_form("attorney-referral","Attorney referral or co-counsel","attorney-referral","Attorney referral or co-counsel inquiry",extra,"/referrals-co-counsel/")}</div></section></main>'
-    return document("/referrals-co-counsel/",f"California Co-Counsel and Referrals | {FIRM_NAME}","Lawyer-to-lawyer co-counsel, referral, and local-counsel inquiries for serious California civil matters. Conflict-safe first contact. Call 909-609-6685.",body)
+def build_free_case_review_page(css_href: str, js_href: str, intake_js_href: str) -> str:
+    route = "/free-case-review/"
+    crumbs = [("Home", "/"), ("Free Case Review", None)]
+    matter_options = [
+        "Personal injury or wrongful death",
+        "Catastrophic injury",
+        "Truck, fleet, delivery, or rideshare collision",
+        "Employment or workplace claim",
+        "Civil rights or government accountability",
+        "Consumer protection or lemon law",
+        "Insurance bad faith",
+        "Living trust planning",
+        "Select civil litigation",
+        "Attorney referral or co-counsel inquiry",
+    ]
+    opts_html = '<option value="">Select the closest California category</option>' + "".join(
+        f'<option value="{e(opt)}">{e(opt)}</option>' for opt in matter_options
+    )
+    extra = f"""  <div class="field-grid">
+    <div class="field">
+      <label for="general-matter">Matter category</label>
+      <select id="general-matter" name="caseType" required aria-required="true">{opts_html}</select>
+    </div>
+    <div class="field">
+      <label for="general-contact">Preferred follow-up method</label>
+      <select id="general-contact" name="preferred_contact" required aria-required="true">
+        <option value="">Choose preferred contact</option>
+        <option value="Phone call">Phone call</option>
+        <option value="Email">Email</option>
+        <option value="Either phone or email">Either phone or email</option>
+      </select>
+    </div>
+  </div>
+  <div class="field-grid">
+    <div class="field">
+      <label for="general-county">California county or city of incident</label>
+      <input id="general-county" type="text" name="county" autocomplete="address-level2" required aria-required="true">
+    </div>
+    <div class="field">
+      <label for="general-deadline">Known court, claim, or release deadline (optional)</label>
+      <input id="general-deadline" type="text" name="knownDeadline">
+    </div>
+  </div>"""
+
+    body = f"""    {inner_hero(
+        eyebrow="Free Preliminary Screening",
+        title="Start your conflict-safe California case review.",
+        lead="Whether you are dealing with a serious injury crash, wrongful termination, stonewalled insurance claim, or public-entity incident, share the core non-confidential facts below or call 909-609-6685 directly.",
+        primary_label="Jump to intake form",
+        primary_href="/free-case-review/#general-review",
+        plate="hero-chamber",
+        ambient_video=True,
+    )}
+    <section class="section">
+      <div class="section-inner intake-wrap">
+        <div>
+          <span class="eyebrow">Direct Telephone Triage</span>
+          <h2>When calling {PHONE_DISPLAY} beats typing a form.</h2>
+          <p class="section-intro">Call immediately if you were served with court papers, a vehicle is scheduled for tow-yard release, a public agency was involved, or an insurer or employer set an expiring signature date.</p>
+          <ul class="stakes-list" data-reveal>
+            <li><strong>Conflict check comes first.</strong> List full legal names of opposing drivers, companies, employers, or agencies so we can screen conflicts cleanly.</li>
+            <li><strong>Keep initial summaries non-privileged.</strong> Do not paste confidential strategy files or restricted employer databases into an initial screening request.</li>
+            <li><strong>Clear engagement rule.</strong> Submitting this form does not pause any statute of limitations and does not establish representation without a signed written agreement.</li>
+          </ul>
+          {related_links_block(
+              "Preparation Checklists",
+              [
+                  ("How to prepare for a case review", "/resources/prepare-for-case-review/"),
+                  ("First steps after a serious collision", "/resources/after-a-collision-first-steps/"),
+                  ("California deadlines & early review", "/resources/deadlines-and-early-review/"),
+              ],
+          )}
+        </div>
+        {intake_form(form_id="general-review", route=route, matter_type="General civil matter", extra_fields=extra)}
+      </div>
+    </section>"""
+
+    return page_shell(
+        route=route,
+        title=f"Free California Case Review | {FIRM_NAME}",
+        description="Request a free California case review with The Berhe Law Firm, APC or call 909-609-6685 for personal injury, workplace, civil-rights, insurance, or living trust matters.",
+        body=body,
+        css_href=css_href,
+        js_href=js_href,
+        intake_js_href=intake_js_href,
+        crumbs=crumbs,
+        active_nav="review",
+    )
 
 
-GARDEN_FEED_PATH = ROOT / "data" / "garden-grove-chemical-leak-updates.json"
+def build_truck_landing(css_href: str, js_href: str, intake_js_href: str) -> str:
+    route = "/landing/truck-fleet-rideshare-accident-california/"
+    crumbs = [("Home", "/"), ("Practice Areas", "/practice-areas/"), ("Commercial Truck, Fleet & Rideshare Collisions", None)]
+    extra = """  <div class="field-grid">
+    <div class="field">
+      <label for="truck-contact">Preferred follow-up method</label>
+      <select id="truck-contact" name="preferred_contact" required aria-required="true">
+        <option value="">Choose preferred contact</option>
+        <option value="Phone call">Phone call</option>
+        <option value="Email">Email</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="truck-county">California highway, city, or county</label>
+      <input id="truck-county" type="text" name="county" required aria-required="true">
+    </div>
+  </div>"""
+    truck_faqs = [
+        (
+            "Why are commercial truck and corporate delivery crashes far more urgent than ordinary car accidents?",
+            "Motor carriers, logistics contractors, and commercial insurers deploy rapid-response defense teams immediately while onboard ELD hours-of-service data, dashcam loops, and dispatch logs sit on retention schedules that can overwrite within days or weeks.",
+        ),
+        (
+            "How does Uber, Lyft, or delivery-platform insurance apply in California?",
+            "Available commercial policy tiers depend on the driver's exact digital app phase, offline, logged in awaiting a request, en route, or carrying a passenger or commercial load. Preserving platform trip logs establishes which coverage layer governs.",
+        ),
+        (
+            "Should I let the insurer move or scrap my totaled car right away?",
+            "Before authorizing salvage disposal in a high-severity commercial crash, record the tow yard details and speak with counsel so physical crush geometry and Event Data Recorder crash data are not lost forever.",
+        ),
+    ]
+    body = f"""    {inner_hero(
+        eyebrow="Commercial Carrier & Platform Crashes",
+        title="Semi-truck, corporate fleet, delivery van, and rideshare collision representation.",
+        lead="Corporate fleets and commercial insurers start protecting their exposure before the tow truck clears the freeway. We move fast to identify motor-carrier layers, preserve electronic telematics, and protect injured Californians.",
+        primary_label="Screen commercial crash below",
+        primary_href=f"{route}#truck-review",
+        plate="plate-injury-architecture",
+        ambient_video=True,
+    )}
+    <section class="section">
+      <div class="section-inner split">
+        <div>
+          <span class="eyebrow">Electronic &amp; Corporate Proof</span>
+          <h2>The decisive evidence in a commercial crash rarely appears in a two-page police summary.</h2>
+          <p class="section-intro">Proving corporate responsibility requires looking past the individual driver's bumper to the dispatch, telematics, maintenance, and insurance structure behind the vehicle.</p>
+          <ul class="stakes-list" data-reveal>
+            <li><strong>USDOT, MC, and separate tractor-trailer ownership.</strong> Commercial cabs and trailers are routinely owned, leased, loaded, and insured by different entities that all belong in the coverage map.</li>
+            <li><strong>ELD logs, ECM crash downloads, and inward/outward fleet cameras.</strong> Electronic speed, braking, fatigue, and camera data must be targeted with formal preservation demands before routine overwriting.</li>
+            <li><strong>Last-mile contractor and rideshare tier disputes.</strong> Branded delivery vans and app-dispatched drivers involve contractual control and statutory California insurance tiers that adjusters rarely volunteer.</li>
+          </ul>
+          <p>Review our step-by-step <a href="/resources/commercial-vehicle-evidence-checklist/">commercial vehicle evidence checklist</a> and <a href="/resources/after-a-collision-first-steps/">post-collision first steps guide</a>.</p>
+        </div>
+        <aside>
+          <div class="reference-panel" data-reveal>
+            <span class="eyebrow">Capture Immediately</span>
+            <h3>High-priority crash details</h3>
+            <ul class="checklist-items">
+              <li>Cab door company name, USDOT, MC, and CA numbers</li>
+              <li>Separate tractor and trailer license plate photos</li>
+              <li>Rideshare or delivery app trip screen and timestamp</li>
+              <li>CHP area office or police incident report number</li>
+              <li>Tow yard name, address, and storage lot contact</li>
+              <li>Emergency room and trauma imaging summaries</li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+    </section>
+    <section class="section paper">
+      <div class="section-inner">
+        {faq_block("Commercial & rideshare collision FAQs", "Key distinctions that separate commercial fleet litigation from standard personal auto claims.", truck_faqs)}
+      </div>
+    </section>
+    <section class="section deep" aria-labelledby="truck-form-heading">
+      <div class="section-inner intake-wrap">
+        <div>
+          <span class="eyebrow">Commercial Crash Screening</span>
+          <h2 id="truck-form-heading">Request an immediate California commercial collision review.</h2>
+          <p class="section-intro">Call <a href="{PHONE_HREF}">{PHONE_DISPLAY}</a> if a damaged vehicle is about to be released from a tow lot, or submit non-confidential crash details here.</p>
+        </div>
+        {intake_form(form_id="truck-review", route=route, matter_type="Truck, fleet, delivery, or rideshare collision", extra_fields=extra)}
+      </div>
+    </section>"""
+
+    return page_shell(
+        route=route,
+        title=f"Truck, Fleet & Rideshare Crash Lawyer | {FIRM_NAME}",
+        description="California representation for semi-truck, commercial fleet, delivery van, and Uber or Lyft collisions focused on preserving ELD telematics and layered coverage.",
+        body=body,
+        css_href=css_href,
+        js_href=js_href,
+        intake_js_href=intake_js_href,
+        crumbs=crumbs,
+        faqs=truck_faqs,
+        service_name="Commercial Truck, Fleet, and Rideshare Accident Representation",
+        active_nav="practices",
+    )
 
 
-def _parse_utc(value):
-    if not isinstance(value, str) or not value.strip():
-        raise ValueError("missing UTC timestamp")
-    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    if parsed.utcoffset() is None:
-        raise ValueError("timestamp must include a timezone")
-    return parsed.astimezone(timezone.utc)
-
-
-def _garden_feed(path):
+def _parse_utc(ts: str) -> datetime | None:
+    if not isinstance(ts, str) or not ts.strip():
+        return None
     try:
-        feed_data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError):
-        return {"updates": [], "resources": []}, None, None, "unavailable"
-    except json.JSONDecodeError:
-        return {"updates": [], "resources": []}, None, None, "malformed"
+        dt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        return None
+    return dt.astimezone(timezone.utc)
+
+
+def _utc_date_label(dt: datetime) -> str:
+    return f"{dt.strftime('%B')} {dt.day}, {dt.year}"
+
+
+def _asset_hrefs() -> tuple[str, str, str]:
+    css_bytes = (ROOT / "src/assets/site.css").read_bytes()
+    js_bytes = (ROOT / "src/assets/site.js").read_bytes()
+    intake_bytes = (ROOT / "src/assets/intake.js").read_bytes()
+    return (
+        f"/assets/css/site.{asset_digest(css_bytes)}.css",
+        f"/assets/js/site.{asset_digest(js_bytes)}.js",
+        f"/assets/js/intake.{asset_digest(intake_bytes)}.js",
+    )
+
+
+def homepage() -> str:
+    css_href, js_href, intake_js_href = _asset_hrefs()
+    return build_home(css_href, js_href, intake_js_href)
+
+
+def _garden_feed(feed_path: Path | None = None, build_date: str = BUILD_DATE):
+    target = feed_path or GARDEN_FEED_PATH
+    snapshot = _parse_utc(f"{build_date}T12:00:00Z")
+    if not target.is_file():
+        return None, None, snapshot, "unavailable"
     try:
-        verified = _parse_utc(feed_data["lastVerifiedUtc"])
-        snapshot = _parse_utc(feed_data["snapshotAsOfUtc"])
-        updates = feed_data["updates"]
-        resources = feed_data["resources"]
-        if not isinstance(updates, list) or not updates or not isinstance(resources, list):
-            raise ValueError("missing feed collections")
-        update_keys = ("timeUtc", "title", "summary", "sourceLabel", "sourceUrl")
-        resource_keys = ("category", "title", "description", "url", "cta")
-        for item in updates:
-            if not isinstance(item, dict) or not all(isinstance(item.get(key), str) and item[key].strip() for key in update_keys):
-                raise ValueError("malformed update")
-            _parse_utc(item["timeUtc"])
-        for item in resources:
-            if not isinstance(item, dict) or not all(isinstance(item.get(key), str) and item[key].strip() for key in resource_keys):
-                raise ValueError("malformed resource")
-        return feed_data, verified, snapshot, None
-    except (KeyError, TypeError, ValueError):
-        return {"updates": [], "resources": []}, None, None, "malformed"
+        data = json.loads(target.read_text(encoding="utf-8"))
+    except Exception:
+        return None, None, snapshot, "malformed"
+    if not isinstance(data, dict) or not isinstance(data.get("updates"), list) or not data["updates"] or not isinstance(data.get("resources"), list) or not data["resources"]:
+        return None, None, snapshot, "malformed"
+    verified = _parse_utc(data.get("lastVerifiedUtc", ""))
+    if verified is None:
+        return None, None, snapshot, "malformed"
+    for item in data["updates"]:
+        if not isinstance(item, dict) or _parse_utc(item.get("timeUtc", "")) is None:
+            return None, None, snapshot, "malformed"
+        if not all(item.get(k) for k in ("title", "summary", "sourceLabel", "sourceUrl")):
+            return None, None, snapshot, "malformed"
+    for res in data["resources"]:
+        if not isinstance(res, dict) or not all(res.get(k) for k in ("title", "description", "url")):
+            return None, None, snapshot, "malformed"
+    return data, verified, snapshot, None
 
 
-def _utc_date_label(value):
-    return f"{value.strftime('%B')} {value.day}, {value.year}"
+def garden(
+    css_href: str | None = None,
+    js_href: str | None = None,
+    intake_js_href: str | None = None,
+    *,
+    feed_path: Path | None = None,
+    build_date: str = BUILD_DATE,
+) -> str:
+    if css_href is None or js_href is None or intake_js_href is None:
+        css_href, js_href, intake_js_href = _asset_hrefs()
+    route = "/landing/garden-grove-chemical-leak/"
+    crumbs = [("Home", "/"), ("Public Incident Resources", "/resources/"), ("Garden Grove Chemical Incident", None)]
+    data, verified, snapshot, error = _garden_feed(feed_path=feed_path, build_date=build_date)
 
-
-def garden():
-    sources=''.join(f'<li><a href="{esc(url)}" target="_blank" rel="noopener noreferrer">{esc(label)}</a></li>' for label,url in GARDEN_SOURCES)
-    feed_data, verified, snapshot, feed_error = _garden_feed(GARDEN_FEED_PATH)
-    if feed_error:
-        feed_state = feed_error
-        status_class = "notice feed-status--stale"
-        status_role = "alert"
-        status_text = (
-            "The stored update feed is malformed and cannot be verified. Use the cited official City and County sources below for current instructions."
-            if feed_error == "malformed" else
-            "The local update feed is unavailable. Use the cited official City and County sources below for current instructions."
-        )
+    if error == "malformed":
+        status_html = '<p class="notice feed-status--stale" id="updates-status" data-feed-state="malformed" role="alert">The stored update feed is malformed and cannot be verified. Use the cited official City and County sources below for current instructions.</p>'
+        updates_items = ""
+        resources_cards = ""
+    elif error == "unavailable" or data is None or verified is None or snapshot is None:
+        status_html = '<p class="notice feed-status--stale" id="updates-status" data-feed-state="unavailable" role="alert">The local update feed is unavailable. Use the cited official City and County sources below for current instructions.</p>'
+        updates_items = ""
+        resources_cards = ""
     else:
-        assert verified is not None and snapshot is not None
         verified_label = _utc_date_label(verified)
-        stale = (snapshot - verified).total_seconds() > 14 * 24 * 60 * 60
-        feed_state = "stale" if stale else "fresh"
-        status_class = "notice feed-status--stale" if stale else "notice"
-        status_role = "alert" if stale else "status"
-        status_text = (
-            f"Update feed is stale. Last verified {verified_label}. Follow the official City and County sources below for current instructions."
-            if stale else
-            f"Update feed last verified {verified_label}. Official emergency sources remain primary."
+        stale = (snapshot - verified).total_seconds() > GARDEN_FEED_STALE_DAYS * 86400
+        if stale:
+            status_html = f'<p class="notice feed-status--stale" id="updates-status" data-feed-state="stale" role="alert">Update feed is stale. Last verified {e(verified_label)}. Follow the official City and County sources below for current instructions.</p>'
+        else:
+            status_html = f'<p class="notice" id="updates-status" data-feed-state="fresh" role="status">Update feed last verified {e(verified_label)}. Official emergency sources remain primary.</p>'
+        u_rows = []
+        for item in data["updates"]:
+            dt = _parse_utc(item["timeUtc"])
+            dt_label = _utc_date_label(dt) if dt else item["timeUtc"]
+            u_rows.append(
+                f'<li><time datetime="{e(item["timeUtc"])}">{e(dt_label)}</time>'
+                f'<h3>{e(item["title"])}</h3><p>{e(item["summary"])}</p>'
+                f'<a href="{e(item["sourceUrl"])}" target="_blank" rel="noopener noreferrer">Source: {e(item["sourceLabel"])}</a></li>'
+            )
+        updates_items = "".join(u_rows)
+        r_cards = []
+        for res in data["resources"]:
+            cta_lbl = res.get("cta") or "Open official resource"
+            cat_lbl = res.get("category") or "Public Resource"
+            r_cards.append(
+                f'<article class="preserve-card"><span class="eyebrow">{e(cat_lbl)}</span><h3>{e(res["title"])}</h3><p>{e(res["description"])}</p>'
+                f'<a class="text-link" href="{e(res["url"])}" target="_blank" rel="noopener noreferrer">{e(cta_lbl)} <span aria-hidden="true">-&gt;</span></a></article>'
+            )
+        resources_cards = "".join(r_cards)
+
+    source_lis = "".join(
+        f'<li><a href="{e(url)}" target="_blank" rel="noopener noreferrer">{e(label)}</a></li>'
+        for label, url in GARDEN_SOURCES
+    )
+
+    extra = """  <div class="field-grid">
+    <div class="field">
+      <label for="garden-contact">Preferred follow-up method</label>
+      <select id="garden-contact" name="preferred_contact" required aria-required="true">
+        <option value="">Choose preferred contact</option>
+        <option value="Phone call">Phone call</option>
+        <option value="Email">Email</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="garden-city">Affected Orange County city or neighborhood</label>
+      <input id="garden-city" type="text" name="affected_city" required aria-required="true">
+    </div>
+  </div>
+  <div class="field-grid">
+    <div class="field">
+      <label for="garden-impact">Primary impact category</label>
+      <select id="garden-impact" name="impact_type" required aria-required="true">
+        <option value="">Select primary impact</option>
+        <option value="Medical symptoms or exposure">Medical symptoms or exposure</option>
+        <option value="Evacuation or residential displacement">Evacuation or residential displacement</option>
+        <option value="Business interruption or property impact">Business interruption or property impact</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="garden-rep">Are you already represented by an attorney for this incident?</label>
+      <select id="garden-rep" name="already_represented" required aria-required="true">
+        <option value="">Select representation status</option>
+        <option value="No">No</option>
+        <option value="Yes">Yes</option>
+      </select>
+    </div>
+  </div>"""
+
+    body = f"""    {inner_hero(
+        eyebrow="Orange County Public Resource & Legal Screening",
+        title="Garden Grove chemical incident public updates, agency links, and documentation screening.",
+        lead="Active health, evacuation, and environmental directives always come from official City of Garden Grove and Orange County agencies first. Below are verified public-source links alongside conflict-safe legal screening for affected residents and businesses.",
+        primary_label="Jump to official agency links",
+        primary_href=f"{route}#official-sources",
+        plate="plate-institutional-accountability",
+    )}
+    <section class="section">
+      <div class="section-inner">
+        <span class="eyebrow">Public-Source Chronology</span>
+        <h2>Verified public updates and official emergency guidance.</h2>
+        {status_html}
+        <button class="button button-secondary" id="refresh-updates" type="button" aria-controls="updates-feed">Refresh updates</button>
+        <ul class="updates-list" id="updates-feed">
+          {updates_items}
+        </ul>
+      </div>
+    </section>
+    <section class="section paper" id="official-sources">
+      <div class="section-inner">
+        <span class="eyebrow">Primary Emergency &amp; Health Channels</span>
+        <h2>Official response agencies and cited public reporting.</h2>
+        <div class="preserve-grid" id="resource-grid">
+          {resources_cards}
+        </div>
+        <div class="reference-panel">
+          <h3>Complete index of cited official and public reporting sources</h3>
+          <ul class="source-list">{source_lis}</ul>
+        </div>
+      </div>
+    </section>
+    <section class="section deep" aria-labelledby="garden-intake-heading">
+      <div class="section-inner intake-wrap">
+        <div>
+          <span class="eyebrow">Individual Legal Screening</span>
+          <h2 id="garden-intake-heading">Request a conflict-safe review of documented exposure or displacement loss.</h2>
+          <p class="section-intro">If you are already represented by counsel regarding this incident, always consult your existing attorney rather than submitting a separate inquiry. Unrepresented residents or business owners may call <a href="{PHONE_HREF}">{PHONE_DISPLAY}</a> or use this form.</p>
+        </div>
+        {intake_form(form_id="garden-review", route=route, matter_type="Environmental or chemical exposure inquiry", extra_fields=extra)}
+      </div>
+    </section>"""
+
+    return page_shell(
+        route=route,
+        title=f"Garden Grove Chemical Incident Updates | {FIRM_NAME}",
+        description="Cited official Garden Grove and Orange County emergency links, freshness-checked public incident updates, and conflict-safe California legal screening.",
+        body=body,
+        css_href=css_href,
+        js_href=js_href,
+        intake_js_href=intake_js_href,
+        crumbs=crumbs,
+        active_nav="resources",
+    )
+
+
+def build_living_trust_page(css_href: str, js_href: str, intake_js_href: str) -> str:
+    route = "/living-trust/"
+    crumbs = [("Home", "/"), ("California Living Trust Planning", None)]
+    extra = """  <div class="field-grid">
+    <div class="field">
+      <label for="trust-county">California county of residence</label>
+      <input id="trust-county" type="text" name="county" required aria-required="true">
+    </div>
+    <div class="field">
+      <label for="trust-property">Do you own California real estate?</label>
+      <select id="trust-property" name="real_property" required aria-required="true">
+        <option value="">Select real property status</option>
+        <option value="Yes - primary home">Yes - primary home</option>
+        <option value="Yes - multiple properties">Yes - multiple properties</option>
+        <option value="No real property currently">No real property currently</option>
+      </select>
+    </div>
+  </div>
+  <div class="field">
+    <label for="trust-timeline">Planning timeline</label>
+    <select id="trust-timeline" name="timeline" required aria-required="true">
+      <option value="">Choose planning horizon</option>
+      <option value="Ready to start within 30 days">Ready to start within 30 days</option>
+      <option value="Comparing options over 1 to 3 months">Comparing options over 1 to 3 months</option>
+      <option value="Updating an existing California trust">Updating an existing California trust</option>
+    </select>
+  </div>"""
+    trust_faqs = [
+        (
+            "Why isn't a standalone California will enough to keep my home out of probate court?",
+            "In California, a will alone does not bypass Superior Court probate when real estate or titled assets exceed statutory small-estate thresholds. A properly drafted and funded revocable living trust allows successor trustees to administer property privately without routine probate delays.",
+        ),
+        (
+            "What happens if a living trust is signed but the house deed is never transferred into it?",
+            "An unfunded trust is one of the costliest estate-planning mistakes. Real property and key accounts must be properly titled or coordinated with your revocable trust so your plan works when your family actually needs it.",
+        ),
+        (
+            "How are California living trust fees handled?",
+            "Estate planning is a non-litigation planning engagement rather than a dispute claim. After an initial planning call, scope and flat or structured planning fees are set out plainly in a signed written agreement before drafting begins.",
+        ),
+    ]
+    body = f"""    {inner_hero(
+        eyebrow="California Estate & Property Continuity",
+        title="Protect your California home and family from preventable probate court delays.",
+        lead="For California homeowners and parents, doing nothing defaults your estate into a public, statutory Superior Court probate process. Attorney-guided revocable living trust planning puts successor control, guardianship wishes, and real-property transfers in clear writing.",
+        primary_label="Request Living Trust Starter Guide",
+        primary_href=f"{route}#trust-guide",
+        plate="plate-policy-bad-faith",
+    )}
+    <section class="section">
+      <div class="section-inner split">
+        <div>
+          <span class="eyebrow">Complete Plan Architecture</span>
+          <h2>What a coordinated California revocable living trust package covers.</h2>
+          <p class="section-intro">Online form mills hand families generic templates without checking deed history, blended-family friction, or incapacity authority.</p>
+          <ul class="stakes-list" data-reveal>
+            <li><strong>Revocable Living Trust &amp; Certification of Trust.</strong> Clear lifetime control for you today and private administrative authority for your chosen successor trustee tomorrow.</li>
+            <li><strong>Pour-Over Will &amp; Minor Guardianship Nominations.</strong> Safety-net provisions capturing residual assets and naming who should care for minor children.</li>
+            <li><strong>Durable Financial Power of Attorney &amp; Advance Health Care Directive.</strong> Protects against court conservatorship if illness or injury temporarily or permanently incapacitates you.</li>
+            <li><strong>California Real-Property Funding Coordination.</strong> Attention to grant-deed titling and Preliminary Change of Ownership considerations so the trust actually holds your home.</li>
+          </ul>
+        </div>
+        <aside>
+          <div class="reference-panel" data-reveal>
+            <span class="eyebrow">Who Benefits Most</span>
+            <h3>Common planning triggers</h3>
+            <ul class="checklist-items">
+              <li>Owning a primary residence or rental property anywhere in California</li>
+              <li>Welcoming children or naming trusted guardians and distribution ages</li>
+              <li>Blended families balancing spouse protection with children's inheritance</li>
+              <li>Replacing an outdated trust drafted before marriage, divorce, or a move to California</li>
+            </ul>
+          </div>
+          {related_links_block(
+              "Firm Information",
+              [
+                  ("Meet Attorney Tamerat S. Berhe", "/attorney-tam-berhe/"),
+                  ("How our screening & engagement process works", "/case-review-process/"),
+                  ("Prepare core records for an initial review", "/resources/prepare-for-case-review/"),
+              ],
+          )}
+        </aside>
+      </div>
+    </section>
+    <section class="section paper">
+      <div class="section-inner">
+        {faq_block("California Living Trust FAQs", "Plain-English answers on probate avoidance, deed funding, and attorney-led planning.", trust_faqs)}
+      </div>
+    </section>
+    <section class="section deep" aria-labelledby="trust-form-heading">
+      <div class="section-inner intake-wrap">
+        <div>
+          <span class="eyebrow">Starter Guide &amp; Planning Call</span>
+          <h2 id="trust-form-heading">Request our California Living Trust Starter Guide or a planning review.</h2>
+          <p class="section-intro">Call <a href="{PHONE_HREF}">{PHONE_DISPLAY}</a> or complete the brief planning profile so we can follow up with next steps.</p>
+        </div>
+        {intake_form(
+            form_id="trust-guide",
+            route=route,
+            matter_type="Living trust planning",
+            submit_label="Request Starter Guide & planning call",
+            summary_label="Brief overview of your family goals or existing estate documents (non-confidential)",
+            extra_fields=extra,
+        )}
+      </div>
+    </section>"""
+
+    return page_shell(
+        route=route,
+        title=f"California Living Trust Attorney | {FIRM_NAME}",
+        description="Attorney-led California revocable living trust, pour-over will, power of attorney, and deed-funding planning to keep your home and family out of probate court.",
+        body=body,
+        css_href=css_href,
+        js_href=js_href,
+        intake_js_href=intake_js_href,
+        crumbs=crumbs,
+        faqs=trust_faqs,
+        service_name="California Revocable Living Trust and Estate Planning",
+    )
+
+
+def build_referrals_page(css_href: str, js_href: str, intake_js_href: str) -> str:
+    route = "/referrals-co-counsel/"
+    crumbs = [("Home", "/"), ("Attorney Referrals & Co-Counsel", None)]
+    extra = """  <div class="field-grid">
+    <div class="field">
+      <label for="ref-jurisdiction">Court venue or California county</label>
+      <input id="ref-jurisdiction" type="text" name="jurisdiction" required aria-required="true">
+    </div>
+    <div class="field">
+      <label for="ref-stage">Current procedural posture</label>
+      <select id="ref-stage" name="matter_stage" required aria-required="true">
+        <option value="">Select matter posture</option>
+        <option value="Pre-suit investigation or demand">Pre-suit investigation or demand</option>
+        <option value="Suit filed - discovery active">Suit filed - discovery active</option>
+        <option value="Law and motion / summary judgment / trial">Law and motion / summary judgment / trial</option>
+      </select>
+    </div>
+  </div>
+  <div class="field-grid">
+    <div class="field">
+      <label for="ref-role">Proposed firm role</label>
+      <select id="ref-role" name="potential_role" required aria-required="true">
+        <option value="">Select proposed structure</option>
+        <option value="Full outbound referral">Full outbound referral</option>
+        <option value="California co-counsel / trial association">California co-counsel / trial association</option>
+        <option value="Local Southern California counsel">Local Southern California counsel</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="ref-conflicts">Full names of all parties for conflict check</label>
+      <textarea id="ref-conflicts" name="conflict_parties" required aria-required="true"></textarea>
+    </div>
+  </div>"""
+
+    body = f"""    {inner_hero(
+        eyebrow="Attorney-to-Attorney Partnerships",
+        title="Disciplined California litigation referrals and co-counsel associations.",
+        lead="We partner with out-of-state firms, transactional practices, and busy California practitioners seeking responsive trial-minded counsel for serious injury, workplace, civil-rights, coverage, and select civil disputes.",
+        primary_label="Submit conflict-check inquiry",
+        primary_href=f"{route}#attorney-referral",
+        plate="hero-chamber",
+    )}
+    <section class="section">
+      <div class="section-inner split">
+        <div>
+          <span class="eyebrow">Rule 1.5.1 Transparency</span>
+          <h2>Clean conflict clearance, clear division of work, and client-approved agreements.</h2>
+          <p class="section-intro">Referring a valued client requires confidence that the receiving firm will protect communication standards, statutory deadlines, and ethical compliance.</p>
+          <ul class="stakes-list" data-reveal>
+            <li><strong>California Rule of Professional Conduct 1.5.1 compliance.</strong> Any fee division between unaffiliated firms is documented in writing between counsel and consented to in writing by the client after full disclosure.</li>
+            <li><strong>Conflict-safe screening first.</strong> Share only party names, venue, statutory deadlines, and non-privileged posture until conflicts are cleared by both offices.</li>
+            <li><strong>Southern California presence with statewide reach.</strong> Based in Ontario near Inland Empire, Los Angeles, and Orange County courts, handling qualifying matters throughout California.</li>
+          </ul>
+        </div>
+        <aside>
+          <div class="reference-panel" data-reveal>
+            <span class="eyebrow">Priority Referral Lanes</span>
+            <h3>Where co-counsel call us</h3>
+            <ul class="checklist-items">
+              <li>High-severity highway, commercial truck, and wrongful death claims</li>
+              <li>FEHA workplace discrimination, leave interference, and whistleblower retaliation</li>
+              <li>First-party California insurance bad faith and excess exposure</li>
+              <li>Select civil rights and commercial breach-of-contract litigation</li>
+            </ul>
+          </div>
+          {related_links_block(
+              "Firm Credentials",
+              [
+                  ("Attorney Tamerat S. Berhe profile", "/attorney-tam-berhe/"),
+                  ("Review all seven practice areas", "/practice-areas/"),
+                  ("5-stage evaluation methodology", "/case-review-process/"),
+              ],
+          )}
+        </aside>
+      </div>
+    </section>
+    <section class="section deep" aria-labelledby="ref-form-heading">
+      <div class="section-inner intake-wrap">
+        <div>
+          <span class="eyebrow">Counsel Conflict Check</span>
+          <h2 id="ref-form-heading">Initiate a conflict-safe referral or co-counsel discussion.</h2>
+          <p class="section-intro">Call Attorney Tam Berhe's office at <a href="{PHONE_HREF}">{PHONE_DISPLAY}</a> or transmit party names and posture below. Do not include privileged work product prior to conflict clearance.</p>
+        </div>
+        {intake_form(
+            form_id="attorney-referral",
+            route=route,
+            matter_type="Attorney referral or co-counsel inquiry",
+            submit_label="Submit counsel conflict check",
+            summary_label="Non-privileged overview of claim type, damages posture, and upcoming court dates",
+            extra_fields=extra,
+        )}
+      </div>
+    </section>"""
+
+    return page_shell(
+        route=route,
+        title=f"California Attorney Referrals & Co-Counsel | {FIRM_NAME}",
+        description="Refer a California personal injury, workplace, civil-rights, insurance bad faith, or civil litigation matter to The Berhe Law Firm, APC under Rule 1.5.1.",
+        body=body,
+        css_href=css_href,
+        js_href=js_href,
+        intake_js_href=intake_js_href,
+        crumbs=crumbs,
+        active_nav="referrals",
+    )
+
+
+def build_resources_hub(css_href: str, js_href: str) -> str:
+    route = "/resources/"
+    crumbs = [("Home", "/"), ("Resources", None)]
+    items = []
+    for idx, g in enumerate(RESOURCE_GUIDES, 1):
+        href = f'/resources/{g["slug"]}/'
+        items.append(
+            f"""<div class="editorial-item" data-reveal>
+  <div>
+    <span class="eyebrow">Guide 0{idx} · {e(g["eyebrow"])}</span>
+    <a class="index-link" href="{e(href)}">{e(g["card_title"])}</a>
+  </div>
+  <div>
+    <p>{e(g["lead"])}</p>
+    <a class="text-link" href="{e(href)}">Read complete guide &amp; checklist <span aria-hidden="true">-&gt;</span></a>
+  </div>
+</div>"""
         )
-    update_items = []
-    for item in feed_data["updates"]:
-        update_label = _utc_date_label(_parse_utc(item["timeUtc"]))
-        update_items.append(
-            f'<li><time datetime="{esc(item["timeUtc"])}">{esc(update_label)}</time>'
-            f'<h3>{esc(item["title"])}</h3><p>{esc(item["summary"])}</p>'
-            f'<a href="{esc(item["sourceUrl"])}" target="_blank" rel="noopener noreferrer">Source: {esc(item["sourceLabel"])}</a></li>'
+
+    body = f"""    {inner_hero(
+        eyebrow="California Client Playbooks",
+        title="Practical checklists to protect your evidence before the defense shapes the record.",
+        lead="Written in plain English for Californians navigating the critical hours and weeks after a crash, workplace dispute, or claim denial. Educational information only, never a personal deadline calculator.",
+        plate="plate-injury-architecture",
+    )}
+    <section class="section">
+      <div class="section-inner">
+        <span class="eyebrow">Six Practical Guides</span>
+        <h2>Choose the checklist that matches where you stand right now.</h2>
+        <div class="editorial-list" data-reveal-group>
+          {"".join(items)}
+        </div>
+        {cta_band(
+            "Looking for Garden Grove chemical spill public-source updates?",
+            "Visit our dedicated Orange County public agency index and freshness-verified incident resource.",
+            primary_label="Garden Grove Resource Page",
+            primary_href="/landing/garden-grove-chemical-leak/",
+        )}
+      </div>
+    </section>"""
+
+    return page_shell(
+        route=route,
+        title=f"California Legal & Evidence Guides | {FIRM_NAME}",
+        description="Plain-English California checklists covering post-crash steps, commercial truck evidence, adjuster calls, workplace documentation, and legal timing.",
+        body=body,
+        css_href=css_href,
+        js_href=js_href,
+        crumbs=crumbs,
+        active_nav="resources",
+    )
+
+
+def build_resource_guide(g: dict, css_href: str, js_href: str) -> str:
+    route = f'/resources/{g["slug"]}/'
+    crumbs = [("Home", "/"), ("Resources", "/resources/"), (g["card_title"], None)]
+
+    toc_lis = "".join(
+        f'<li><a href="#{e(sec["id"])}">{e(sec["heading"])}</a></li>' for sec in g["sections"]
+    )
+    sec_blocks = []
+    for sec in g["sections"]:
+        paras = "".join(f"<p>{p_txt}</p>" for p_txt in sec["paragraphs"])
+        sec_blocks.append(
+            f'<section class="guide-section" id="{e(sec["id"])}" data-reveal><h2>{e(sec["heading"])}</h2>{paras}</section>'
         )
-    updates = "".join(update_items)
-    resources = "".join(
-        f'<article class="editorial-item"><div><span class="eyebrow">{esc(item["category"])}</span><h3>{esc(item["title"])}</h3></div><div><p>{esc(item["description"])}</p><a href="{esc(item["url"])}">{esc(item["cta"])}</a></div></article>'
-        for item in feed_data["resources"]
-    ) or '<p class="notice">The local resource index is unavailable. Use the cited official City and County sources below.</p>'
-    extra='''<div class="field-grid"><div class="field"><label for="garden-contact">Preferred contact</label><select id="garden-contact" name="preferred_contact"><option>Phone</option><option>Email</option><option>Either</option></select></div><div class="field"><label for="garden-city">Affected city</label><input type="text" id="garden-city" name="affected_city" autocapitalize="words"></div></div><div class="field-grid"><div class="field"><label for="garden-impact">Primary impact</label><select id="garden-impact" name="impact_type"><option>Evacuation or displacement</option><option>Health symptoms or care</option><option>Work or business loss</option><option>Property or cleanup</option><option>Multiple impacts</option></select></div><div class="field"><label for="garden-counsel">Already represented for this matter?</label><select id="garden-counsel" name="already_represented"><option>No</option><option>Yes</option><option>Not sure</option></select></div></div>'''
-    body='<main id="main">'+breadcrumbs([("Garden Grove chemical incident","/landing/garden-grove-chemical-leak/")])+hero("Garden Grove chemical incident: cited updates and careful next steps.","A public-source resource for affected residents, workers, parents, schools, and businesses. Follow emergency officials first and use the source record to verify incident facts.","Public-source incident resource","fit","View public updates","#updates")
-    body+=f'''<section class="section paper" id="updates"><div class="section-inner"><span class="eyebrow">Public-source monitoring</span><h2>Updates stored with source attribution.</h2><p id="updates-status" class="{status_class}" role="{status_role}" data-feed-state="{feed_state}">{esc(status_text)}</p><button class="button button-secondary" id="refresh-updates" type="button" aria-controls="updates-feed">Refresh updates</button><ol class="updates-list" id="updates-feed">{updates}</ol></div></section>'''
-    body+=f'<section class="section"><div class="section-inner"><span class="eyebrow">Official and practical routes</span><h2>Incident resources in one place.</h2><div class="editorial-list" id="resource-grid">{resources}</div></div></section>'
-    body+=f'<section class="section" id="proof"><div class="section-inner"><span class="eyebrow">Proof preservation</span><h2>Preserve records before sending a short summary.</h2>{editorial([("Evacuation and location","Save alerts, address or cross streets, hotel or shelter receipts, mileage, childcare, pet boarding, and displacement records.",None),("Symptoms and health","Keep a dated symptom timeline, visit summaries, prescriptions, follow-up instructions, and relevant pediatric or respiratory records.",None),("Work and business loss","Preserve missed-work records, payroll or PTO use, closure notices, customer messages, POS reports, refunds, inventory loss, and supplier notes.",None),("Property and cleanup","Keep time-stamped photos, odor or residue notes, air-quality readings, HVAC or remediation invoices, and damaged-property records.",None)])}</div></section>'
-    body+=f'<section class="section paper"><div class="section-inner"><span class="eyebrow">Source record</span><h2>Public sources cited on this page.</h2><p>No affiliation with emergency officials, GKN Aerospace, plaintiffs, filed actions, or class action counsel is claimed. Allegations, investigations, and filed cases are not findings of liability.</p><ul class="source-list">{sources}</ul></div></section>'
-    body+=f'<section class="section deep" id="case-review"><div class="section-inner intake-wrap"><div><h2>Request a Garden Grove incident screening.</h2><p class="section-intro">The initial screening is free. Keep the summary short. Representation, fees, costs, and scope exist only through a signed written agreement after conflicts review.</p></div>{intake_form("garden-review","Garden Grove chemical incident","garden-grove-chemical","Garden Grove incident screening",extra,"/landing/garden-grove-chemical-leak/")}</div></section></main>'
-    return document("/landing/garden-grove-chemical-leak/",f"Garden Grove Chemical Leak Updates | {FIRM_NAME}",f"Public-source updates, official resources, and free {FIRM_NAME} screening for Garden Grove GKN Aerospace methyl methacrylate incident claims.",body)
+
+    chk_blocks = []
+    for chk in g["checklists"]:
+        lis = "".join(f"<li>{e(it)}</li>" for it in chk["items"])
+        chk_blocks.append(
+            f'<div class="reference-panel checklist" data-reveal><h3>{e(chk["title"])}</h3><ul class="checklist-items">{lis}</ul></div>'
+        )
+
+    exp_lis = "".join(
+        f"<li><strong>{e(h)}</strong><p>{e(d)}</p></li>" for h, d in g["expect"]
+    )
+
+    body = f"""    {inner_hero(
+        eyebrow=g["eyebrow"],
+        title=g["title"],
+        lead=g["lead"],
+        plate="plate-policy-bad-faith",
+    )}
+    <section class="section">
+      <div class="section-inner guide-layout">
+        <aside class="guide-aside">
+          <nav class="guide-toc" aria-label="On this page">
+            <span class="eyebrow">In This Guide</span>
+            <ol>{toc_lis}</ol>
+          </nav>
+          <div class="guide-aside-cta">
+            <span class="eyebrow">Need Case-Specific Eyes?</span>
+            <p>General guides cannot calculate your statutory deadline. Speak with our office or start a free screening.</p>
+            <a class="button-call" href="{PHONE_HREF}"><span>Call now</span><strong>{PHONE_DISPLAY}</strong></a>
+            <a class="button button-secondary" href="/free-case-review/">Free Case Review</a>
+          </div>
+        </aside>
+        <div class="guide-body">
+          <div class="notice">
+            <strong>Educational guide notice:</strong> Published by {FIRM_NAME} as general California educational information. This guide is not legal advice, does not calculate a deadline for any specific claim, and does not create an attorney-client relationship.
+          </div>
+          {"".join(sec_blocks)}
+          {"".join(chk_blocks)}
+          <div class="reference-panel" data-reveal>
+            <span class="eyebrow">If You Request Screening</span>
+            <h3>What to expect from {FIRM_NAME}</h3>
+            <ol class="expect-list">{exp_lis}</ol>
+          </div>
+          {cta_band(
+              "Ready to have an attorney screen your specific California facts?",
+              "Call 909-609-6685 for urgent matters or send a concise conflict-safe summary online.",
+          )}
+          {faq_block("Frequently asked questions", "General context to pair with the checklists in this guide.", g["faqs"])}
+          {related_links_block("Continue Reading", g["related"])}
+        </div>
+      </div>
+    </section>"""
+
+    return page_shell(
+        route=route,
+        title=g["meta_title"],
+        description=g["meta_description"],
+        body=body,
+        css_href=css_href,
+        js_href=js_href,
+        crumbs=crumbs,
+        faqs=g["faqs"],
+        article={
+            "headline": g["title"],
+            "datePublished": g["published"],
+            "dateModified": g["updated"],
+        },
+        active_nav="resources",
+    )
 
 
-def legal_page(route, title, description, h1, paragraphs):
-    toc=''.join(f'<li><a href="#section-{i}">{esc(heading)}</a></li>' for i,(heading,_) in enumerate(paragraphs,1))
-    sections=''.join(f'<section id="section-{i}"><h2>{esc(heading)}</h2>{"".join(f"<p>{esc(p)}</p>" for p in texts)}</section>' for i,(heading,texts) in enumerate(paragraphs,1))
-    body=f'<main id="main">{breadcrumbs([(h1,route)])}<section class="section"><article class="section-inner prose"><span class="eyebrow">Effective July 11, 2026</span><h1>{esc(h1)}</h1><nav class="notice" aria-label="On this page"><h2>On this page</h2><ol>{toc}</ol></nav>{sections}<p><a class="button button-secondary" href="/">Back to {FIRM_NAME} home</a></p></article></section></main>'
-    return document(route,title,description,body)
+def build_legal_page(
+    *,
+    route: str,
+    title: str,
+    description: str,
+    heading: str,
+    paragraphs: list[tuple[str, str]],
+    css_href: str,
+    js_href: str,
+    noindex: bool = False,
+) -> str:
+    crumbs = None if noindex else [("Home", "/"), (heading, None)]
+    sections = "".join(
+        f"<h2>{e(sec_h)}</h2><p>{sec_p}</p>" for sec_h, sec_p in paragraphs
+    )
+    body = f"""    <section class="section">
+      <div class="section-inner prose">
+        <span class="eyebrow">{FIRM_NAME}</span>
+        <h1>{e(heading)}</h1>
+        {sections}
+      </div>
+    </section>"""
+    return page_shell(
+        route=route,
+        title=title,
+        description=description,
+        body=body,
+        css_href=css_href,
+        js_href=js_href,
+        crumbs=crumbs,
+        noindex=noindex,
+    )
 
 
-def success():
-    route="/success.html"
-    body=f'''<main id="main"><section class="section"><div class="section-inner prose"><span class="eyebrow">Submission status</span><h1>This page alone does not confirm delivery.</h1><p>A confirmed receipt is shown directly by the secure BerheLaw intake service only after it accepts and records a request. Opening or bookmarking this page does not prove that a submission was received.</p><h2>If you just submitted a request</h2><p>Return to the case-review form and submit again only if the intake service did not display a receipt. Do not include privileged, highly sensitive, or urgent information in a public form.</p><p class="notice">If timing may matter, do not rely on a website submission. Call {PHONE_DISPLAY} and consider contacting another qualified attorney promptly.</p><div class="actions"><a class="button button-primary" href="/free-case-review/">Return to case review</a><a class="button button-secondary" href="{PHONE_HREF}">Call {PHONE_DISPLAY}</a></div></div></section></main>'''
-    return document(route,f"{FIRM_NAME} | Submission Status",f"A {FIRM_NAME} intake receipt is confirmed only by the secure intake service after acceptance.",body,robots="noindex, nofollow")
+def collect_outputs() -> dict[Path, bytes]:
+    files: dict[Path, bytes] = {}
+
+    css_bytes = (ROOT / "src/assets/site.css").read_bytes()
+    js_bytes = (ROOT / "src/assets/site.js").read_bytes()
+    intake_bytes = (ROOT / "src/assets/intake.js").read_bytes()
+
+    css_href = f"/assets/css/site.{asset_digest(css_bytes)}.css"
+    js_href = f"/assets/js/site.{asset_digest(js_bytes)}.js"
+    intake_js_href = f"/assets/js/intake.{asset_digest(intake_bytes)}.js"
+
+    write_file(files, css_href.lstrip("/"), css_bytes)
+    write_file(files, js_href.lstrip("/"), js_bytes)
+    write_file(files, intake_js_href.lstrip("/"), intake_bytes)
+
+    public_routes: list[str] = []
+
+    def add_public(route: str, rel_html: str, html_str: str) -> None:
+        public_routes.append(route)
+        write_file(files, rel_html, html_str)
+
+    add_public("/", "index.html", build_home(css_href, js_href, intake_js_href))
+    add_public("/practice-areas/", "practice-areas/index.html", build_practice_hub(css_href, js_href))
+    for p in PRACTICES:
+        add_public(
+            f'/practice-areas/{p["slug"]}/',
+            f'practice-areas/{p["slug"]}/index.html',
+            build_practice_page(p, css_href, js_href),
+        )
+    add_public("/attorney-tam-berhe/", "attorney-tam-berhe/index.html", build_attorney_page(css_href, js_href))
+    add_public("/case-review-process/", "case-review-process/index.html", build_process_page(css_href, js_href))
+    add_public("/free-case-review/", "free-case-review/index.html", build_free_case_review_page(css_href, js_href, intake_js_href))
+    add_public("/living-trust/", "living-trust/index.html", build_living_trust_page(css_href, js_href, intake_js_href))
+    add_public("/referrals-co-counsel/", "referrals-co-counsel/index.html", build_referrals_page(css_href, js_href, intake_js_href))
+    add_public(
+        "/landing/truck-fleet-rideshare-accident-california/",
+        "landing/truck-fleet-rideshare-accident-california/index.html",
+        build_truck_landing(css_href, js_href, intake_js_href),
+    )
+    add_public(
+        "/landing/garden-grove-chemical-leak/",
+        "landing/garden-grove-chemical-leak/index.html",
+        garden(css_href, js_href, intake_js_href),
+    )
+    add_public("/resources/", "resources/index.html", build_resources_hub(css_href, js_href))
+    for g in RESOURCE_GUIDES:
+        add_public(
+            f'/resources/{g["slug"]}/',
+            f'resources/{g["slug"]}/index.html',
+            build_resource_guide(g, css_href, js_href),
+        )
+
+    add_public(
+        "/privacy.html",
+        "privacy.html",
+        build_legal_page(
+            route="/privacy.html",
+            title=f"Privacy Policy | {FIRM_NAME}",
+            description="Learn how The Berhe Law Firm, APC handles case-review intake information, conflict screening details, website security logs, and California privacy requests.",
+            heading="Privacy Policy",
+            paragraphs=[
+                (
+                    "Information you submit for preliminary screening",
+                    f"When you call {PHONE_DISPLAY} or submit an intake form on berhelaw.com, {FIRM_NAME} receives the contact information, party names, and factual summary you choose to share so we can check conflicts of interest, assess urgency, and evaluate whether a matter fits our California practice.",
+                ),
+                (
+                    "Conflict-safe submission boundary",
+                    "Do not transmit sensitive strategy memos, restricted third-party records, or information you expect us to hold under attorney-client privilege before we confirm conflict clearance and execute a signed written agreement.",
+                ),
+                (
+                    "Technical security and minimal third-party exposure",
+                    "This website uses self-hosted fonts and static assets without invasive ad-network tracking pixels. Form submissions transmit directly over encrypted HTTPS to our intake endpoint at admin.berhelaw.com for internal conflict and intake review.",
+                ),
+                (
+                    "Questions or California privacy requests",
+                    f"To ask a question about information submitted to {FIRM_NAME}, contact our principal office at {FIRM_ADDRESS_TEXT} or call <a href=\"{PHONE_HREF}\">{PHONE_DISPLAY}</a>.",
+                ),
+            ],
+            css_href=css_href,
+            js_href=js_href,
+        ),
+    )
+    add_public(
+        "/terms.html",
+        "terms.html",
+        build_legal_page(
+            route="/terms.html",
+            title=f"Website Terms of Use | {FIRM_NAME}",
+            description="Review the website terms governing educational content, non-engagement boundaries, intellectual property, and California jurisdiction on berhelaw.com.",
+            heading="Terms of Use",
+            paragraphs=[
+                (
+                    "Educational purpose and non-engagement rule",
+                    f"Materials published on berhelaw.com by {FIRM_NAME} provide general educational information regarding California civil litigation and estate planning. Accessing this website, telephoning our office, or submitting a case-review request does not create an attorney-client relationship; representation begins solely through a signed written agreement.",
+                ),
+                (
+                    "No deadline calculation or tolling",
+                    "Nothing on this website calculates a statute of limitations, government-claim deadline, administrative filing window, or contractual limitation clause, and submitting an inquiry never pauses any legal clock.",
+                ),
+                (
+                    "California geographic focus",
+                    f"{FIRM_NAME} practices from its principal office at {FIRM_ADDRESS_TEXT}, and does not seek to represent anyone in a jurisdiction where this website fails to comply with local rules.",
+                ),
+            ],
+            css_href=css_href,
+            js_href=js_href,
+        ),
+    )
+    add_public(
+        "/disclaimer.html",
+        "disclaimer.html",
+        build_legal_page(
+            route="/disclaimer.html",
+            title=f"Legal Disclaimer & Attorney Advertising Notice | {FIRM_NAME}",
+            description="Important California attorney advertising disclosures, signed-agreement requirements, and deadline notices from The Berhe Law Firm, APC.",
+            heading="Legal Disclaimer",
+            paragraphs=[
+                (
+                    "Responsible California law firm",
+                    f"This website constitutes Attorney Advertising under California Rules of Professional Conduct. {FIRM_NAME} is responsible for this website, with its principal office located at {FIRM_ADDRESS_TEXT} (<a href=\"{PHONE_HREF}\">{PHONE_DISPLAY}</a>).",
+                ),
+                (
+                    "No legal advice and no promised results",
+                    "Every legal dispute turns on its specific facts, governing contracts, evidence, and venue. Website content is general information, not legal advice, and never predicts or guarantees a specific legal result.",
+                ),
+                (
+                    "Signed written agreement required",
+                    f"Submitting an online form or speaking with intake personnel does not create an attorney-client relationship with {FIRM_NAME}. Formal representation begins only after conflict screening and execution of a signed written agreement by both client and firm.",
+                ),
+            ],
+            css_href=css_href,
+            js_href=js_href,
+        ),
+    )
+
+    write_file(
+        files,
+        "success.html",
+        build_legal_page(
+            route="/success.html",
+            title=f"Intake Request Received | {FIRM_NAME}",
+            description="Acknowledgement page for preliminary California case-review submissions sent to The Berhe Law Firm, APC.",
+            heading="Preliminary Screening Request Received",
+            paragraphs=[
+                (
+                    "What happens next",
+                    f"Thank you for contacting {FIRM_NAME}. Our team reviews conflict-check details and matter fit during regular business hours. If you are facing an immediate court summons, government-claim clock, vehicle salvage release, or expiring agreement, call <a href=\"{PHONE_HREF}\">{PHONE_DISPLAY}</a> directly.",
+                ),
+                (
+                    "Important representation and deadline reminder",
+                    f"{FIRM_NAME} is responsible for this website. Reaching this page or submitting an online inquiry does not create an attorney-client relationship and does not pause any statutory or contractual deadline. Representation begins only through a signed written agreement. If your deadline is near, contact additional California counsel immediately so you do not lose time.",
+                ),
+            ],
+            css_href=css_href,
+            js_href=js_href,
+            noindex=True,
+        ),
+    )
+
+    urls = "\n".join(
+        f"  <url>\n    <loc>{DOMAIN}{r}</loc>\n    <lastmod>{BUILD_DATE}</lastmod>\n  </url>"
+        for r in sorted(public_routes)
+    )
+    sitemap = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}\n</urlset>\n'
+    write_file(files, "sitemap.xml", sitemap)
+    return files
 
 
-def build_pages():
-    outputs[route_path("/")] = homepage()
-    outputs[route_path("/attorney-tam-berhe/")] = attorney()
-    outputs[route_path("/case-review-process/")] = process_page()
-    outputs[route_path("/free-case-review/")] = free_review()
-    outputs[route_path("/practice-areas/")] = practice_hub()
-    for practice in PRACTICES:
-        outputs[route_path(f'/practice-areas/{practice["slug"]}/')] = practice_page(practice)
-    outputs[route_path("/resources/")] = resources_hub()
-    for guide in RESOURCE_GUIDES:
-        outputs[route_path(f'/resources/{guide["slug"]}/')] = resource(guide)
-    outputs[route_path("/landing/truck-fleet-rideshare-accident-california/")] = truck_page()
-    outputs[route_path("/landing/garden-grove-chemical-leak/")] = garden()
-    outputs[route_path("/living-trust/")] = living_trust()
-    outputs[route_path("/referrals-co-counsel/")] = referrals()
-    outputs[route_path("/privacy.html")] = legal_page(
-        "/privacy.html", "The Berhe Law Firm, APC | Privacy Policy", "Read The Berhe Law Firm, APC privacy policy for website, contact-form, and case-review information submitted to the California civil practice.", "Privacy Policy",
-        [("Information collected",["The Berhe Law Firm, APC may collect identifiers and contact information you choose to provide, including your name, phone number, email address, matter type, parties, location, and the message you submit. The intake form also transmits the page URL, referrer, campaign, form version, consent version, and matter category to the firm's intake service at admin.berhelaw.com.","The site may receive ordinary device, browser, referral, security, and usage information from hosting and form-processing providers. The current public release does not send separate CTA telemetry."]),("Use, service providers, and retention",["Information may be used to respond to inquiries, evaluate whether the firm may be able to help, perform conflict checks, route the matter, maintain intake records, secure and improve the site, and communicate about the request.","The firm may disclose information to service providers that host the site, process form submissions, maintain systems or records, or as required by law. Retention depends on intake, conflict, legal, security, and professional obligations; this public policy does not promise a fixed deletion date."]),("Sale, sharing, and security limits",["The Berhe Law Firm, APC does not sell personal information submitted through this website and does not knowingly share website inquiry information for cross-context behavioral advertising.","No internet transmission or public form is guaranteed secure. Do not send privileged documents, full medical records, Social Security numbers, financial account details, credentials, highly sensitive records, or urgent safety requests through a public form."]),("California privacy requests",["California residents may request access to, correction of, or deletion of personal information, subject to legal and professional obligations that may require preservation of certain records.","To make a privacy request, call 909-609-6685 or write to The Berhe Law Firm, APC, 901 Via Piemonte, Suite 230, Ontario, CA 91764-8500. Contacting the firm does not create an attorney-client relationship; representation begins only after conflicts review and a signed written agreement."])])
-    outputs[route_path("/terms.html")] = legal_page(
-        "/terms.html", "The Berhe Law Firm, APC | Terms of Service", "Terms of service for using The Berhe Law Firm, APC website, public legal resources, case-review forms, and California civil practice pages.", "Terms of Service",
-        [("General information",["This website provides general information about The Berhe Law Firm, APC and California legal services. The site is not legal advice and does not guarantee any result."]),("No representation",["Use of this website, a form, phone call, email, text, guide, or checklist does not create an attorney-client relationship. Representation begins only after conflicts review and a signed written agreement."]),("Permitted use and updates",["You may not use this website in a way that interferes with its operation, attempts unauthorized access, or misrepresents your identity. The Berhe Law Firm, APC may update these terms from time to time."]),("Contact",["For questions, call 909-609-6685 or write to The Berhe Law Firm, APC, 901 Via Piemonte, Suite 230, Ontario, CA 91764-8500."])])
-    outputs[route_path("/disclaimer.html")] = legal_page(
-        "/disclaimer.html", "The Berhe Law Firm, APC | Legal Disclaimer", "Legal disclaimer for The Berhe Law Firm, APC website content, case-review forms, attorney-client relationship limits, and California legal information.", "Legal Disclaimer",
-        [("Attorney advertising",["Attorney advertising. The information on this website is for general informational purposes only and is not legal advice. Every case is different. Descriptions of legal services do not guarantee a similar outcome."]),("No attorney-client relationship",["Contacting The Berhe Law Firm, APC through this website, by phone, email, text, guide, or checklist request does not create an attorney-client relationship. An attorney-client relationship is formed only after conflicts review and a signed written agreement."]),("Deadlines and source information",["Deadlines vary. Do not rely on this site to calculate a filing, notice, agency, insurance, or other deadline. Public-source incident information should be verified through its cited source."]),("Contact",["For questions, call 909-609-6685 or write to The Berhe Law Firm, APC, 901 Via Piemonte, Suite 230, Ontario, CA 91764-8500."])])
-    outputs[ROOT / "success.html"] = success()
+def build(*, check: bool = False) -> int:
+    expected = collect_outputs()
+    stale = []
 
-
-def infrastructure():
-    sitemap = ['<?xml version="1.0" encoding="UTF-8"?>','<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
-    for route in ROUTES:
-        sitemap.append(f'  <url><loc>https://berhelaw.com{route}</loc><lastmod>{RELEASE_DATE}</lastmod></url>')
-    sitemap.append('</urlset>')
-    outputs[ROOT / "sitemap.xml"] = "\n".join(sitemap) + "\n"
-    outputs[ROOT / "_headers"] = '''/*
-  Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
-  X-Content-Type-Options: nosniff
-  Referrer-Policy: strict-origin-when-cross-origin
-  X-Frame-Options: DENY
-  Cross-Origin-Opener-Policy: same-origin
-  Cross-Origin-Resource-Policy: same-origin
-  Origin-Agent-Cluster: ?1
-  X-DNS-Prefetch-Control: on
-  X-Permitted-Cross-Domain-Policies: none
-  Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=(), browsing-topics=(), payment=(), usb=(), magnetometer=(), accelerometer=(), gyroscope=()
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://admin.berhelaw.com; form-action https://admin.berhelaw.com; object-src 'none'; frame-src 'none'; base-uri 'self'; frame-ancestors 'none'; upgrade-insecure-requests
-
-/assets/*
-  Cache-Control: public, max-age=31536000, immutable
-
-/fonts/*
-  Cache-Control: public, max-age=31536000, immutable
-
-/images/*
-  Cache-Control: public, max-age=604800
-
-/success.html
-  X-Robots-Tag: noindex, nofollow
-  Cache-Control: no-store
-'''
-    outputs[ROOT / "README.md"] = '''# BerheLaw public site
-
-Component-generated static site for `https://berhelaw.com`.
-
-## Build and test
-
-```bash
-python3 scripts/build.py
-python3 scripts/build.py --check
-pytest -q
-```
-
-The Python standard-library builder owns every public HTML document, the sitemap, security headers, and content-hashed CSS/JS assets. Edit source under `src/`, then rebuild. Canonical routes are fixed in `src/site_data.py` and guarded by tests.
-
-## Intake contract
-
-All visible forms submit a native browser POST to `https://admin.berhelaw.com/api/leads/case-review`. The admin endpoint owns acceptance and renders a server-side, no-store receipt only after the request is recorded; client JavaScript and the static public site never claim success. The canonical public contract uses the deployed keys `firstName`, `lastName`, `matterType`, `phone`, `email`, `bot-field`, `summary`, and `consent`, plus `page_url`, `referrer`, and `campaign`. Specialized forms use accepted compatibility keys: `caseType` for a selected matter category, `preferred_contact`, `knownDeadline`, and `county`. Version metadata remains in `form_version` and `consent_version`.
-
-The route also accepts legacy aliases (`first_name`, `last_name`, `matter_type` or `practice_area`, `contactMethod`, and `deadline`); new public forms should use the canonical keys above. Contract tests submit representative general and campaign forms with JavaScript disabled and assert the actual encoded POST keys.
-
-The endpoint does not require cross-origin JavaScript because forms use native browser navigation. Production integration remains an external release gate and must verify the server-owned receipt and resulting lead with a controlled synthetic submission. `/success.html` is a neutral legacy status page and explicitly does not confirm delivery.
-
-The Garden Grove local feed is fresh for 14 days after `lastVerifiedUtc`. After that window, or when the feed is malformed or unavailable, the page displays a prominent alert with the last verified date when available and directs visitors to the cited official City and County sources.
-
-## Motion contract
-
-Scroll motion is native CSS and JavaScript with no library. `site.js` adds the `motion` class to
-`<html>` only when IntersectionObserver, requestAnimationFrame, and a no-preference reduced-motion
-setting are all present, and that class is the only thing that hides or offsets content. Without
-JavaScript, on any failure, or under `prefers-reduced-motion: reduce`, every page renders in its
-finished state: reveals are visible, the case-review timeline is fully drawn, and the decorative
-scroll-progress bar is hidden. Motion animates transform and opacity only, never intercepts the
-scroller, and is covered by `tests/test_motion_seo_contract.py` and the WebKit motion tests.
-
-## Content guardrails
-
-Do not add outcomes, testimonials, ratings, awards, locations, response-time promises, specialist claims, privilege or confidentiality promises, dollar figures, em dashes, imagery, or professional facts without written provenance. Preserve the responsible-firm identity, advertising disclaimer, conflict-review language, signed-written-agreement requirement, and Garden Grove citations. `success.html` remains excluded from the sitemap and noindexed/no-store in `_headers`.
-'''
-
-
-def write(check=False):
-    build_pages(); infrastructure()
-    expected_assets = {p for p in outputs if p.parent.name in {"css", "js"} and p.parent.parent.name == "assets"}
-    stale = set()
-    for folder in (ROOT / "assets" / "css", ROOT / "assets" / "js"):
-        if folder.exists(): stale |= {p for p in folder.iterdir() if p.is_file() and p not in expected_assets}
-    def differs(path, content):
-        if not path.exists():
-            return True
-        try:
-            return path.read_text(encoding="utf-8") != content
-        except UnicodeDecodeError:
-            return True
-    mismatches = [path for path, content in outputs.items() if differs(path, content)]
     if check:
-        if mismatches or stale:
-            for path in mismatches: print(f"out of date: {path.relative_to(ROOT)}")
-            for path in stale: print(f"stale generated asset: {path.relative_to(ROOT)}")
+        for path, content in expected.items():
+            if not path.is_file() or path.read_bytes() != content:
+                stale.append(str(path.relative_to(ROOT)))
+        for pattern in ("assets/css/site.*.css", "assets/js/site.*.js", "assets/js/intake.*.js"):
+            for existing in ROOT.glob(pattern):
+                if existing not in expected:
+                    stale.append(str(existing.relative_to(ROOT)))
+        if stale:
+            sys.stderr.write("Out-of-date generated files:\n" + "\n".join(f"  - {s}" for s in stale) + "\n")
             return 1
-        print(f"generated output current: {len(outputs)} files")
         return 0
-    for path in stale: path.unlink()
-    for path, content in outputs.items():
+
+    for pattern in ("assets/css/site.*.css", "assets/js/site.*.js", "assets/js/intake.*.js"):
+        for existing in ROOT.glob(pattern):
+            if existing not in expected:
+                existing.unlink()
+
+    for path, content in expected.items():
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content, encoding="utf-8")
-    print(f"generated {len(outputs)} files")
+        path.write_bytes(content)
+
     return 0
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--check", action="store_true")
-    args = parser.parse_args()
-    raise SystemExit(write(args.check))
+    check_mode = "--check" in sys.argv[1:]
+    raise SystemExit(build(check=check_mode))

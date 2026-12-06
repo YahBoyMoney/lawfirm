@@ -311,7 +311,7 @@ def test_visual_qa_markers_and_mobile_sticky_contract():
     assert practice_hub.select_one("section.hero.hero--practice-hub.hero--case-art")
 
     hero_text = home.select_one(".home-hero-copy").get_text(" ", strip=True)
-    assert "Something serious happened. What you do next can shape what you can prove." in hero_text
+    assert "The other side started building its defense on day one." in hero_text
     primary_call = home.select_one('.home-hero-actions a.button-call[href^="tel:"]')
     assert primary_call and "Call now" in primary_call.get_text(" ", strip=True)
     assert home.select_one('.home-hero-actions a[href="/free-case-review/"]')
