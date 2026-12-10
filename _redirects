@@ -1,0 +1,6 @@
+# First-party edge proxy for Darla eSign signing & verification links
+/s/*          https://sign.berhelaw.com/s/:splat          200!
+/static/*     https://sign.berhelaw.com/static/:splat     200!
+/verify       https://sign.berhelaw.com/verify            200!
+/verify/*     https://sign.berhelaw.com/verify/:splat     200!
+/api/verify   https://sign.berhelaw.com/api/verify        200!
