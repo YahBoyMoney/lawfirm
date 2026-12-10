@@ -183,15 +183,28 @@ def test_all_pages_use_case_artwork_and_no_synthetic_team_photography():
     assert art is not None
     sources = art.select('source[type="image/webp"]')
     assert len(sources) == 2
-    assert sources[0]["srcset"] == "/images/case-intelligence-hero-mobile.webp"
+    assert sources[0]["srcset"] == "/images/hero-chamber-mobile.webp"
     assert sources[0]["media"] == "(max-width:600px)"
-    assert sources[1]["srcset"] == "/images/case-intelligence-hero.webp"
+    assert sources[1]["srcset"] == "/images/hero-chamber.webp"
     image = art.select_one("img")
-    assert image["src"] == "/images/case-intelligence-hero.jpg"
+    assert image["src"] == "/images/hero-chamber.jpg"
     assert image["fetchpriority"] == "high" and image["decoding"] == "async"
     assert home.select_one(".home-hero-art")["aria-hidden"] == "true"
-    portraits = {img["src"] for img in home.select("img")} - {"/images/case-intelligence-hero.jpg"}
-    assert portraits <= {"/images/tam-berhe.jpg", "/images/the-berhe-law-firm-apc-logo-white.png"}
+    scrub_videos = home.select("video.scrub-video[data-scrub-src]")
+    assert len(scrub_videos) == 2
+    for v in scrub_videos:
+        media_file = ROOT / v["data-scrub-src"].lstrip("/")
+        assert media_file.is_file() and media_file.stat().st_size > 100_000
+    allowed_images = {
+        "/images/tam-berhe.jpg",
+        "/images/the-berhe-law-firm-apc-logo-white.png",
+        "/images/hero-chamber.jpg",
+        "/images/plate-injury-architecture.jpg",
+        "/images/plate-institutional-accountability.jpg",
+        "/images/plate-policy-bad-faith.jpg",
+        "/images/evidence-clock-poster.jpg",
+    }
+    assert {img["src"] for img in home.select("img")} <= allowed_images
 
 
 def test_case_evaluation_timeline_is_present_and_complete_without_javascript():
@@ -454,10 +467,10 @@ def test_build_module_stays_deterministic_and_content_hashed():
     assert re.search(r'/assets/js/site\.[0-9a-f]{12}\.js', first)
 
 def test_fonts_are_self_hosted_and_mobile_art_is_optimized():
-    for path in (ROOT / "fonts/fraunces-latin.woff2", ROOT / "fonts/inter-latin.woff2", ROOT / "images/case-intelligence-hero-mobile.webp"):
+    for path in (ROOT / "fonts/fraunces-latin.woff2", ROOT / "fonts/inter-latin.woff2", ROOT / "images/hero-chamber-mobile.webp"):
         assert path.is_file() and path.stat().st_size > 1000, path
     assert "fonts.googleapis.com" not in (ROOT / "index.html").read_text(encoding="utf-8")
     assert "font-display:optional" in CSS_SOURCE
     assert "/fonts/fraunces-latin.woff2" in CSS_SOURCE
     assert "/fonts/inter-latin.woff2" in CSS_SOURCE
-    assert (ROOT / "images/case-intelligence-hero-mobile.webp").stat().st_size < (ROOT / "images/case-intelligence-hero.webp").stat().st_size
+    assert (ROOT / "images/hero-chamber-mobile.webp").stat().st_size < (ROOT / "images/hero-chamber.webp").stat().st_size
